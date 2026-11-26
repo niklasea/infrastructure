@@ -59,12 +59,27 @@
   },
   "mcp": {
     "servers": {
+{% if opencode_rea_enabled | bool %}
+      "{{ opencode_rea_service_name }}": {
+        "type": "remote",
+        "url": "http://{{ opencode_rea_service_name }}:{{ opencode_rea_port }}/mcp",
+        "oauth": false,
+        "pool": true,
+        "timeout": {
+          "startup": 60000,
+          "catalog": 120000
+        }
+      },
+{% endif %}
       "home-assistant": {
         "type": "remote",
         "url": "https://homeassistant.{{ local_domain }}/api/mcp"
       }
     }
   },
+{% if opencode_rea_enabled | bool %}
+  "skills": ["/usr/local/share/opencode/skills"],
+{% endif %}
   "agents": {
     "compaction": {
       "model": "{{ opencode_default_model }}"
@@ -97,6 +112,23 @@
       "model": "{{ opencode_default_model_alias }}",
       "steps": 200,
       "permissions": [
+{% if opencode_rea_enabled | bool %}
+        {
+          "action": "{{ opencode_rea_service_name }}_*",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "opencode_list_mcp_resources",
+          "resource": "{{ opencode_rea_service_name }}",
+          "effect": "deny"
+        },
+        {
+          "action": "opencode_read_mcp_resource",
+          "resource": "{{ opencode_rea_service_name }}:*",
+          "effect": "deny"
+        },
+{% endif %}
         {
           "action": "edit",
           "resource": "*",
@@ -598,6 +630,13 @@
       "resource": "*",
       "effect": "deny"
     },
+{% if opencode_rea_enabled | bool %}
+    {
+      "action": "mcp.use",
+      "resource": "{{ opencode_rea_service_name }}",
+      "effect": "allow"
+    },
+{% endif %}
     {
       "action": "mcp.use",
       "resource": "home-assistant",
