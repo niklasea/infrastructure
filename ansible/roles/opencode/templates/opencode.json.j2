@@ -355,6 +355,21 @@
     },
     {
       "action": "shell",
+      "resource": "opencode models *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "opencode mcp list *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "opencode service status",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
       "resource": "sleep *",
       "effect": "allow"
     },
@@ -535,7 +550,7 @@
     },
     {
       "action": "shell",
-      "resource": "id",
+      "resource": "id *",
       "effect": "allow"
     },
     {
@@ -575,6 +590,66 @@
     },
     {
       "action": "shell",
+      "resource": "mount",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "mountpoint *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "findmnt *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "lsblk *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "blkid *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "groups",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "ps *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "pgrep *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "pstree *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "ss *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "netstat *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "lsof *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
       "resource": "cat *",
       "effect": "allow"
     },
@@ -601,6 +676,56 @@
     {
       "action": "shell",
       "resource": "timeout *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "ansible-lint *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "yamllint *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "tflint *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "shellcheck *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "hadolint *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "markdownlint *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "jsonlint *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "terraform validate *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "terraform fmt -check *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "ansible-playbook --syntax-check *",
       "effect": "allow"
     },
     {
