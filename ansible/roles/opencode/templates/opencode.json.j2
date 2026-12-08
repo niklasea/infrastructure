@@ -57,6 +57,14 @@
     },
     "buffer": "{{ opencode_compaction_buffer }}"
   },
+  "mcp": {
+    "servers": {
+      "home-assistant": {
+        "type": "remote",
+        "url": "https://homeassistant.{{ local_domain }}/api/mcp"
+      }
+    }
+  },
   "agents": {
     "compaction": {
       "model": "{{ opencode_default_model }}"
@@ -589,6 +597,11 @@
       "action": "mcp.use",
       "resource": "*",
       "effect": "deny"
+    },
+    {
+      "action": "mcp.use",
+      "resource": "home-assistant",
+      "effect": "allow"
     },
     {
       "action": "plugin.use",

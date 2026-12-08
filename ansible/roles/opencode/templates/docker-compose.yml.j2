@@ -8,6 +8,11 @@ services:
       - serve
       - --service
     working_dir: "{{ opencode_container_workspace }}"
+    # Docker drops the host's loopback resolver, so containers cannot resolve
+    # the internal domain through it. Map the Home Assistant hostname to the
+    # host gateway, where Caddy serves it.
+    extra_hosts:
+      - "homeassistant.{{ local_domain }}:host-gateway"
     init: true
     read_only: {{ opencode_read_only | bool | lower }}
     stop_grace_period: 30s
