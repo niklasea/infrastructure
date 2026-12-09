@@ -329,7 +329,7 @@
         wait: true
         wait_timeout: 300
       when: _opencode_rescue_compose.stat.exists
-      ignore_errors: true
+      failed_when: false
 
     - name: Report the failed deploy
       ansible.builtin.fail:
