@@ -148,9 +148,10 @@ caddy_blocks:
           resolvers 1.1.1.1 1.0.0.1
       }
 
-      # Home Assistant builds OAuth metadata from the request host and port, but
-      # Caddy reaches it over plain HTTP, so preserve the public HTTPS port.
-      # Strip X-Forwarded-For because Home Assistant does not trust the proxy.
+      # Home Assistant derives OAuth discovery URLs from the request host and
+      # port; without the public port it emits relative URLs, which clients
+      # reject. Its configured Home Assistant URL must also match this host.
+      # Keep X-Forwarded-For stripped because the proxy is untrusted.
       reverse_proxy 127.0.0.1:8123 {
           header_up -X-Forwarded-For
           header_up Host {host}:443
