@@ -55,6 +55,7 @@ opencode_orchestrator_fallback_models:
 opencode_implementer_fallback_models:
   - opencode/deepseek-v4.1-flash-free
   - deepseek/deepseek-flash
+opencode_reviewer_fallback_models: "{{ [opencode_implementer_model ~ '#' ~ opencode_implementer_effort] + opencode_implementer_fallback_models }}"
 opencode_fallback_plugin: opencode-runtime-fallback@0.3.1
 # Request zero data retention from providers where it is available.
 opencode_zdr: true
