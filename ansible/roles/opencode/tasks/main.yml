@@ -182,6 +182,9 @@
         - src: opencode.json.j2
           dest: "{{ opencode_managed_config_dir }}/opencode.json"
           mode: '644'
+        - src: orchestrator.md.j2
+          dest: "{{ opencode_managed_config_dir }}/orchestrator.md"
+          mode: '644'
         - src: env.j2
           dest: "{{ opencode_compose_dir }}/.env"
           mode: '600'
