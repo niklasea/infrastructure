@@ -1,33 +1,158 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  "model": "{{ opencode_default_model_alias }}",
+  "model": "{{ opencode_orchestrator_model }}",
+  "small_model": "{{ opencode_implementer_model }}",
   "providers": {
-    "{{ opencode_default_provider }}": {
+    "commandcode": {
+      "name": "Command Code GOAT",
+      "env": ["CMD_API_KEY"],
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "https://api.commandcode.ai/provider/v1"
+      },
+{% if opencode_zdr | bool %}
+      "headers": {
+        "x-cmd-zdr": "1"
+      },
+{% endif %}
       "models": {
-        "{{ opencode_default_model_id }}-{{ opencode_default_effort }}": {
-          "modelID": "{{ opencode_default_model_id }}",
-          "name": "{{ opencode_default_model_name }} ({{ opencode_default_effort | capitalize }})",
+        "minimax-m4": {
+          "modelID": "minimax/minimax-m4",
+          "name": "MiniMax M4 (GOAT)",
           "settings": {
-            "reasoningEffort": "{{ opencode_default_effort }}"
-          },
-          "body": {
-            "thinking": {
-              "type": "enabled"
-            }
+            "reasoningEffort": "{{ opencode_orchestrator_effort }}"
           },
           "capabilities": {
             "tools": true,
             "input": ["text", "image"],
-            "output": ["text"]
+            "output": ["text"],
+            "reasoning": {
+              "supported": true,
+              "effort": ["low", "medium", "high", "xhigh", "max"]
+            }
           },
           "limit": {
-            "context": {{ opencode_default_model_context }},
-            "output": {{ opencode_default_model_output }}
+            "context": 1000000,
+            "output": 262144
+          },
+          "cost": {
+            "input": 0.8,
+            "output": 3.1,
+            "cache": {
+              "read": 0.05,
+              "write": 0
+            }
+          }
+        },
+        "deepseek-v4.1-flash": {
+          "modelID": "deepseek/deepseek-v4.1-flash",
+          "name": "DeepSeek V4.1 Flash (GOAT)",
+          "settings": {
+            "reasoningEffort": "{{ opencode_implementer_effort }}"
+          },
+          "capabilities": {
+            "tools": true,
+            "input": ["text", "image"],
+            "output": ["text"],
+            "reasoning": {
+              "supported": true,
+              "effort": ["low", "high", "max"]
+            }
+          },
+          "limit": {
+            "context": 1000000,
+            "output": 384000
+          },
+          "cost": {
+            "input": 0.15,
+            "output": 0.6,
+            "cache": {
+              "read": 0.003,
+              "write": 0
+            }
+          }
+        }
+      }
+    },
+    "deepseek": {
+      "models": {
+        "deepseek-flash-direct": {
+          "modelID": "deepseek-flash",
+          "name": "DeepSeek V4.1 Flash (Direct)",
+          "settings": {
+            "reasoningEffort": "{{ opencode_implementer_effort }}"
+          },
+          "capabilities": {
+            "tools": true,
+            "input": ["text", "image"],
+            "output": ["text"],
+            "reasoning": {
+              "supported": true,
+              "effort": ["low", "high", "max"]
+            }
+          },
+          "limit": {
+            "context": 1048576,
+            "output": 393216
+          },
+          "cost": {
+            "input": 0.15,
+            "output": 0.6,
+            "cache": {
+              "read": 0.003,
+              "write": 0
+            }
           }
         }
       }
     }
   },
+  "plugins": [
+    {
+      "package": "{{ opencode_fallback_plugin }}",
+      "options": {
+        "retryable_error_patterns": [
+          "usage limit",
+          "5-hour",
+          "weekly limit",
+          "allowance",
+          "credits",
+          "cmd_zdr_no_providers"
+        ],
+        "notify_on_fallback": true,
+        "agents": {
+          "build": {
+            "fallback_models": [
+              "{{ opencode_direct_model }}#{{ opencode_implementer_effort }}"
+            ]
+          },
+          "plan": {
+            "fallback_models": [
+              "{{ opencode_direct_model }}#{{ opencode_implementer_effort }}"
+            ]
+          },
+          "general": {
+            "fallback_models": [
+              "{{ opencode_free_model }}",
+              "{{ opencode_direct_model }}#{{ opencode_implementer_effort }}"
+            ]
+          },
+          "explore": {
+            "fallback_models": [
+              "{{ opencode_free_model }}",
+              "{{ opencode_direct_model }}#{{ opencode_explore_effort }}"
+            ]
+          },
+          "compaction": {
+            "fallback_models": [
+              "{{ opencode_free_model }}",
+              "{{ opencode_direct_model }}#{{ opencode_explore_effort }}"
+            ]
+          }
+        }
+      }
+    }
+  ],
   "default_agent": "{{ opencode_default_agent }}",
   "update": "disable",
   "websearch": {
@@ -66,15 +191,12 @@
     }
   },
   "agents": {
-    "compaction": {
-      "model": "{{ opencode_default_model }}"
-    },
     "build": {
-      "model": "{{ opencode_default_model_alias }}",
+      "model": "{{ opencode_orchestrator_model }}#{{ opencode_orchestrator_effort }}",
       "steps": 500
     },
     "plan": {
-      "model": "{{ opencode_default_model_alias }}",
+      "model": "{{ opencode_orchestrator_model }}#{{ opencode_orchestrator_effort }}",
       "steps": 400,
       "permissions": [
         {
@@ -90,11 +212,11 @@
       ]
     },
     "general": {
-      "model": "{{ opencode_default_model_alias }}",
+      "model": "{{ opencode_implementer_model }}#{{ opencode_implementer_effort }}",
       "steps": 250
     },
     "explore": {
-      "model": "{{ opencode_default_model_alias }}",
+      "model": "{{ opencode_implementer_model }}#{{ opencode_explore_effort }}",
       "steps": 200,
       "permissions": [
         {
@@ -616,6 +738,11 @@
     {
       "action": "plugin.use",
       "resource": "opencode.websearch.*",
+      "effect": "allow"
+    },
+    {
+      "action": "plugin.use",
+      "resource": "opencode-runtime-fallback*",
       "effect": "allow"
     },
     {
