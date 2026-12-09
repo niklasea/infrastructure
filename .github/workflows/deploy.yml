@@ -55,6 +55,7 @@ jobs:
     needs: terraform
     permissions:
       contents: read
+      actions: read
     defaults:
       run:
         working-directory: ./ansible
@@ -83,11 +84,65 @@ jobs:
           echo 'echo "$VAULT_PASS"' >> vault_pass.sh
           chmod +x vault_pass.sh
 
+      - name: Resolve REA image
+        id: rea_image
+        if: ${{ github.ref_name == github.event.repository.default_branch }}
+        timeout-minutes: 5
+        uses: actions/github-script@v7
+        # The REA image is built by a separate workflow that only runs for
+        # commits touching its paths. Deploy the immutable per-commit tag when
+        # a push or manually dispatched build exists for this commit, and let
+        # the role default apply when no such build exists.
+        with:
+          script: |
+            const runs = await github.rest.actions.listWorkflowRuns({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              workflow_id: 'build_rea.yml',
+              head_sha: context.sha,
+              per_page: 100
+            })
+            // Only runs that publish the per-commit tag count: pushes to the
+            // repository and manual dispatches. Pull request builds either do
+            // not push or push only for same-repository branches.
+            const shaRuns = runs.data.workflow_runs.filter(
+              run => run.event === 'push' || run.event === 'workflow_dispatch'
+            )
+            const image = `ghcr.io/niklasea/rea:sha-${context.sha.slice(0, 7)}`
+            const succeeded = shaRuns.find(
+              run => run.status === 'completed' && run.conclusion === 'success'
+            )
+            if (succeeded) {
+              core.info(`REA image: ${image} (from ${succeeded.html_url})`)
+              core.setOutput('image', image)
+              return
+            }
+            const pending = shaRuns.find(
+              run => ['queued', 'in_progress', 'waiting', 'requested', 'pending'].includes(run.status)
+            )
+            if (pending) {
+              core.info(`REA image: ${image} (build ${pending.status} at ${pending.html_url}; the pull retry waits for it)`)
+              core.setOutput('image', image)
+              return
+            }
+            if (shaRuns.length > 0) {
+              core.setFailed(`No successful Build REA image run for ${context.sha}: ${shaRuns[0].html_url}`)
+              return
+            }
+            core.info(`No push or dispatched build of build_rea.yml for ${context.sha}; using the role default REA image`)
+            core.setOutput('image', '')
+
       - name: Run playbook
+        shell: bash
         run: |
-          LC_ALL="C.UTF-8" ansible-playbook main.yml --vault-password-file ./vault_pass.sh
+          args=()
+          if [ -n "$REA_IMAGE" ]; then
+            args+=(-e "opencode_rea_image=$REA_IMAGE")
+          fi
+          LC_ALL="C.UTF-8" ansible-playbook main.yml --vault-password-file ./vault_pass.sh "${args[@]}"
         env:
           VAULT_PASS: ${{ secrets.ANSIBLE_VAULT_PASSWORD }}
+          REA_IMAGE: ${{ steps.rea_image.outputs.image }}
         if: ${{ github.ref_name == github.event.repository.default_branch }}
 
       - name: Post Cleanup

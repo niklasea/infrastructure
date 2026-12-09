@@ -150,6 +150,19 @@
     - path: "{{ opencode_skills_source_dir }}"
       mode: '755'
 
+- name: Create REA directories
+  become: true
+  when: opencode_rea_enabled | bool
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: '700'
+    owner: "{{ docker_remap_user }}"
+    group: "{{ docker_remap_user }}"
+  loop:
+    - "{{ opencode_rea_home_dir }}"
+    - "{{ opencode_rea_home_dir }}/tmp"
+
 - name: Install skills source
   become: true
   ansible.builtin.git:
@@ -220,6 +233,8 @@
       become: true
       community.docker.docker_compose_v2_pull:
         project_src: "{{ opencode_compose_dir }}"
+        services:
+          - opencode
         policy: always
       register: _opencode_image_pull
       changed_when: false
@@ -237,11 +252,30 @@
         (_opencode_image_before.images | map(attribute='Id') | list)
         != (_opencode_image_after.images | map(attribute='Id') | list)
 
+    # The REA image is built in a separate workflow triggered by the same push.
+    # A sha-tagged image only exists once that build finishes, so wait out the
+    # 60-minute build timeout plus slack for a queued build instead of the
+    # shorter moving-tag window.
+    - name: Pull REA image
+      become: true
+      when: opencode_rea_enabled | bool
+      community.docker.docker_compose_v2_pull:
+        project_src: "{{ opencode_compose_dir }}"
+        services:
+          - "{{ opencode_rea_service_name }}"
+        policy: always
+      register: _opencode_rea_image_pull
+      changed_when: false
+      retries: "{{ 240 if 'sha-' in opencode_rea_image else 180 }}"
+      delay: 30
+      until: _opencode_rea_image_pull is success
+
     - name: Seed service configuration
       become: true
       community.docker.docker_compose_v2_run:
         project_src: "{{ opencode_compose_dir }}"
         service: opencode
+        no_deps: true
         argv:
           - service
           - set
@@ -272,7 +306,7 @@
         recreate: "{{ 'always' if (_opencode_service_configuration_seed is changed or _opencode_skills_source is changed) else 'auto' }}"
         remove_orphans: true
         wait: true
-        wait_timeout: 120
+        wait_timeout: 300
   rescue:
     - name: Check whether the compose file exists after the failure
       become: true
@@ -280,18 +314,27 @@
         path: "{{ opencode_compose_dir }}/docker-compose.yml"
       register: _opencode_rescue_compose
 
+    # Restart only the service that is already configured. A full project up
+    # would also try to create the REA sidecar, which fails again when its
+    # image cannot be pulled, and would skip the failure report below.
     - name: Restart OpenCode after a failed deploy
       become: true
       community.docker.docker_compose_v2:
         project_src: "{{ opencode_compose_dir }}"
         state: "present"
+        services:
+          - opencode
+        dependencies: false
         pull: "missing"
         wait: true
-        wait_timeout: 120
+        wait_timeout: 300
       when: _opencode_rescue_compose.stat.exists
+      failed_when: false
 
     - name: Report the failed deploy
       ansible.builtin.fail:
         msg: >-
           The OpenCode deploy failed. OpenCode was restarted with the current
           compose file where possible; re-run the play after fixing the error.
+          If the REA image could not be pulled, publish it or set
+          opencode_rea_enabled: false.
