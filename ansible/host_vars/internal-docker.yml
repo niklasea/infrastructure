@@ -148,11 +148,12 @@ caddy_blocks:
           resolvers 1.1.1.1 1.0.0.1
       }
 
-      # Home Assistant rejects X-Forwarded-For from an untrusted proxy, and its
-      # HTTP settings are UI-managed. Strip the header until Trust X-Forwarded-For
-      # is enabled and the Docker bridge gateway is added as a trusted proxy.
+      # Home Assistant builds OAuth metadata from the request host and port, but
+      # Caddy reaches it over plain HTTP, so preserve the public HTTPS port.
+      # Strip X-Forwarded-For because Home Assistant does not trust the proxy.
       reverse_proxy 127.0.0.1:8123 {
           header_up -X-Forwarded-For
+          header_up Host {host}:443
       }
     }
 
