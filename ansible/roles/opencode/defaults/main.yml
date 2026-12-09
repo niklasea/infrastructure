@@ -52,8 +52,10 @@ opencode_explore_effort: low
 opencode_direct_model: deepseek/deepseek-flash-direct
 opencode_free_model: opencode/deepseek-v4.1-flash-free
 opencode_fallback_plugin: opencode-runtime-fallback@0.3.1
-# Requests zero data retention from Command Code. If ZDR reduces the DeepSeek
-# boosted allowance, move the header from the provider to the MiniMax M4 model.
+# Requests zero data retention from Command Code. ZDR is best-effort: when no
+# ZDR upstream is available the fallback continues to the non-ZDR prepaid
+# DeepSeek API. If ZDR reduces the DeepSeek boosted allowance, move the header
+# from the provider to the MiniMax M4 model.
 opencode_zdr: true
 opencode_default_agent: plan
 # OpenCode's Parallel provider uses keyless mode when no key is configured.
