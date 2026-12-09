@@ -44,9 +44,9 @@ opencode_api_keys: {}
 # API is the last-resort fallback. The root `model` cannot retain a #variant, so
 # primary agents carry their effort in the model reference and the TUI displays
 # that variant.
-opencode_orchestrator_model: commandcode/minimax-m4
+opencode_orchestrator_model: command-code/minimax-m4
 opencode_orchestrator_effort: high
-opencode_implementer_model: commandcode/deepseek-v4.1-flash
+opencode_implementer_model: command-code/deepseek-v4.1-flash
 opencode_implementer_effort: high
 opencode_explore_effort: low
 opencode_orchestrator_fallback_models:

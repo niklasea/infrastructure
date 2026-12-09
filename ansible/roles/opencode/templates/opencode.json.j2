@@ -3,7 +3,7 @@
   "model": "{{ opencode_orchestrator_model }}",
   "small_model": "{{ opencode_implementer_model }}",
   "providers": {
-    "commandcode": {
+    "command-code": {
       "name": "Command Code",
       "env": ["CMD_API_KEY"],
       "package": "@opencode/ai/providers/openai-compatible",
@@ -69,6 +69,105 @@
             "cache": {
               "read": 0.003,
               "write": 0
+            }
+          }
+        },
+        "qwen4-max": {
+          "modelID": "Qwen/Qwen4-Max",
+          "name": "Qwen 4 Max (Command Code)",
+          "settings": {
+            "reasoningEffort": "high"
+          },
+          "capabilities": {
+            "tools": true,
+            "input": ["text", "image", "video"],
+            "output": ["text"],
+            "reasoning": {
+              "supported": true,
+              "effort": ["low", "high", "xhigh"]
+            }
+          },
+          "limit": {
+            "context": 1000000,
+            "output": 262144
+          },
+          "cost": {
+            "input": 1.5,
+            "output": 4.5,
+            "cache": {
+              "read": 0.075,
+              "write": 1.875
+            }
+          }
+        },
+        "glm-5.4": {
+          "modelID": "zai-org/GLM-5.4",
+          "name": "GLM-5.4 (Command Code)",
+          "settings": {
+            "reasoningEffort": "high"
+          },
+          "capabilities": {
+            "tools": true,
+            "input": ["text", "image", "pdf"],
+            "output": ["text"],
+            "reasoning": {
+              "supported": true,
+              "effort": ["low", "high", "max"]
+            }
+          },
+          "limit": {
+            "context": 1000000,
+            "output": 131072
+          },
+          "cost": {
+            "input": 1.4,
+            "output": 4.4,
+            "cache": {
+              "read": 0.26,
+              "write": 0
+            }
+          }
+        }
+      }
+    },
+    "command-code-claude": {
+      "name": "Command Code (Claude)",
+      "env": ["CMD_API_KEY"],
+      "package": "@opencode/ai/providers/anthropic-compatible",
+      "settings": {
+        "baseURL": "https://api.commandcode.ai/provider/v1"
+      },
+{% if opencode_zdr | bool %}
+      "headers": {
+        "x-cmd-zdr": "1"
+      },
+{% endif %}
+      "models": {
+        "claude-sonnet-5-5": {
+          "modelID": "claude-sonnet-5-5",
+          "name": "Claude Sonnet 5.5 (Command Code)",
+          "settings": {
+            "reasoningEffort": "high"
+          },
+          "capabilities": {
+            "tools": true,
+            "input": ["text", "image", "pdf"],
+            "output": ["text"],
+            "reasoning": {
+              "supported": true,
+              "effort": ["low", "medium", "high", "xhigh", "max"]
+            }
+          },
+          "limit": {
+            "context": 1000000,
+            "output": 128000
+          },
+          "cost": {
+            "input": 2,
+            "output": 10,
+            "cache": {
+              "read": 0.1,
+              "write": 2.5
             }
           }
         }
@@ -670,6 +769,11 @@
     }
   ],
   "policies": [
+    {
+      "action": "provider.use",
+      "resource": "commandcode",
+      "effect": "deny"
+    },
     {
       "action": "mcp.use",
       "resource": "*",
