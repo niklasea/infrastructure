@@ -1,10 +1,10 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  "model": "{{ opencode_orchestrator_model }}",
-  "small_model": "{{ opencode_implementer_model }}",
+  "model": "{{ opencode_commandcode_orchestrator_model }}",
+  "small_model": "{{ opencode_commandcode_implementer_model }}",
   "providers": {
     "commandcode": {
-      "name": "Command Code GOAT",
+      "name": "Command Code",
       "env": ["CMD_API_KEY"],
       "package": "@opencode/ai/providers/openai-compatible",
       "settings": {
@@ -18,9 +18,9 @@
       "models": {
         "minimax-m4": {
           "modelID": "minimax/minimax-m4",
-          "name": "MiniMax M4 (GOAT)",
+          "name": "MiniMax M4 (Command Code)",
           "settings": {
-            "reasoningEffort": "{{ opencode_orchestrator_effort }}"
+            "reasoningEffort": "{{ opencode_commandcode_orchestrator_effort }}"
           },
           "capabilities": {
             "tools": true,
@@ -46,9 +46,9 @@
         },
         "deepseek-v4.1-flash": {
           "modelID": "deepseek/deepseek-v4.1-flash",
-          "name": "DeepSeek V4.1 Flash (GOAT)",
+          "name": "DeepSeek V4.1 Flash (Command Code)",
           "settings": {
-            "reasoningEffort": "{{ opencode_implementer_effort }}"
+            "reasoningEffort": "{{ opencode_commandcode_implementer_effort }}"
           },
           "capabilities": {
             "tools": true,
@@ -62,38 +62,6 @@
           "limit": {
             "context": 1000000,
             "output": 384000
-          },
-          "cost": {
-            "input": 0.15,
-            "output": 0.6,
-            "cache": {
-              "read": 0.003,
-              "write": 0
-            }
-          }
-        }
-      }
-    },
-    "deepseek": {
-      "models": {
-        "deepseek-flash-direct": {
-          "modelID": "deepseek-flash",
-          "name": "DeepSeek V4.1 Flash (Direct)",
-          "settings": {
-            "reasoningEffort": "{{ opencode_implementer_effort }}"
-          },
-          "capabilities": {
-            "tools": true,
-            "input": ["text", "image"],
-            "output": ["text"],
-            "reasoning": {
-              "supported": true,
-              "effort": ["low", "high", "max"]
-            }
-          },
-          "limit": {
-            "context": 1048576,
-            "output": 393216
           },
           "cost": {
             "input": 0.15,
@@ -123,30 +91,30 @@
         "agents": {
           "build": {
             "fallback_models": [
-              "{{ opencode_direct_model }}#{{ opencode_implementer_effort }}"
+              "{{ opencode_deepseek_fallback_model }}#{{ opencode_commandcode_implementer_effort }}"
             ]
           },
           "plan": {
             "fallback_models": [
-              "{{ opencode_direct_model }}#{{ opencode_implementer_effort }}"
+              "{{ opencode_deepseek_fallback_model }}#{{ opencode_commandcode_implementer_effort }}"
             ]
           },
           "general": {
             "fallback_models": [
-              "{{ opencode_free_model }}",
-              "{{ opencode_direct_model }}#{{ opencode_implementer_effort }}"
+              "{{ opencode_free_fallback_model }}",
+              "{{ opencode_deepseek_fallback_model }}#{{ opencode_commandcode_implementer_effort }}"
             ]
           },
           "explore": {
             "fallback_models": [
-              "{{ opencode_free_model }}",
-              "{{ opencode_direct_model }}#{{ opencode_explore_effort }}"
+              "{{ opencode_free_fallback_model }}",
+              "{{ opencode_deepseek_fallback_model }}#{{ opencode_commandcode_explore_effort }}"
             ]
           },
           "compaction": {
             "fallback_models": [
-              "{{ opencode_free_model }}",
-              "{{ opencode_direct_model }}#{{ opencode_explore_effort }}"
+              "{{ opencode_free_fallback_model }}",
+              "{{ opencode_deepseek_fallback_model }}#{{ opencode_commandcode_explore_effort }}"
             ]
           }
         }
@@ -192,11 +160,11 @@
   },
   "agents": {
     "build": {
-      "model": "{{ opencode_orchestrator_model }}#{{ opencode_orchestrator_effort }}",
+      "model": "{{ opencode_commandcode_orchestrator_model }}#{{ opencode_commandcode_orchestrator_effort }}",
       "steps": 500
     },
     "plan": {
-      "model": "{{ opencode_orchestrator_model }}#{{ opencode_orchestrator_effort }}",
+      "model": "{{ opencode_commandcode_orchestrator_model }}#{{ opencode_commandcode_orchestrator_effort }}",
       "steps": 400,
       "permissions": [
         {
@@ -212,11 +180,11 @@
       ]
     },
     "general": {
-      "model": "{{ opencode_implementer_model }}#{{ opencode_implementer_effort }}",
+      "model": "{{ opencode_commandcode_implementer_model }}#{{ opencode_commandcode_implementer_effort }}",
       "steps": 250
     },
     "explore": {
-      "model": "{{ opencode_implementer_model }}#{{ opencode_explore_effort }}",
+      "model": "{{ opencode_commandcode_implementer_model }}#{{ opencode_commandcode_explore_effort }}",
       "steps": 200,
       "permissions": [
         {
