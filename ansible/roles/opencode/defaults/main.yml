@@ -55,7 +55,7 @@ opencode_implementer_fallback_models:
   - opencode/deepseek-v4.1-flash-free
   - deepseek/deepseek-flash
 opencode_fallback_plugin: opencode-runtime-fallback@0.3.1
-# Request zero data retention from Command Code where it is available.
+# Request zero data retention from providers where it is available.
 opencode_zdr: true
 opencode_default_agent: plan
 # OpenCode's Parallel provider uses keyless mode when no key is configured.
