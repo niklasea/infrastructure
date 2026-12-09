@@ -12,7 +12,6 @@ opencode_data_size: 20G
 opencode_home_dir: "{{ opencode_data_dir }}/home"
 opencode_workspace_dir: "{{ opencode_data_dir }}/workspace"
 opencode_managed_config_dir: "{{ opencode_compose_dir }}/etc-opencode"
-opencode_container_config_dir: /etc/opencode
 opencode_container_home: /home/opencode
 opencode_container_workspace: /workspace
 
