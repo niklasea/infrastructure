@@ -89,10 +89,16 @@ RUN mkdir -p /home/rea/tmp \
   && test -x "${GHIDRA_INSTALL_DIR}/support/analyzeHeadless" \
   && test -x "${GHIDRA_INSTALL_DIR}/Ghidra/Features/Decompiler/os/linux_x86_64/decompile" \
   && rea --version \
-  && REA_ANALYSIS_PROVIDER=ghidra \
-     REA_MCP_OUTPUT_SCHEMA_PROFILE=compact \
-     REA_MCP_TOOL_FAMILIES="${REA_MCP_TOOL_FAMILIES}" \
-     timeout 120 rea mcp doctor --json >/dev/null \
+  && if [ -n "${REA_MCP_TOOL_FAMILIES}" ]; then \
+       REA_ANALYSIS_PROVIDER=ghidra \
+       REA_MCP_OUTPUT_SCHEMA_PROFILE=compact \
+       REA_MCP_TOOL_FAMILIES="${REA_MCP_TOOL_FAMILIES}" \
+       timeout 120 rea mcp doctor --json >/dev/null; \
+     else \
+       REA_ANALYSIS_PROVIDER=ghidra \
+       REA_MCP_OUTPUT_SCHEMA_PROFILE=compact \
+       timeout 120 rea mcp doctor --json >/dev/null; \
+     fi \
   && GHIDRA_HEADLESS_MAXMEM=512M \
      timeout 600 rea analyze /bin/true --provider ghidra --json >/dev/null \
   && rm -rf /home/rea /tmp/* \
