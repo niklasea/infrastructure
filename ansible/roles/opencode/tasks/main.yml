@@ -147,6 +147,8 @@
       group: "{{ docker_remap_user }}"
     - path: "{{ opencode_managed_config_dir }}"
       mode: '755'
+    - path: "{{ opencode_managed_config_dir }}/plugins/orchestrator-prompt"
+      mode: '755'
     - path: "{{ opencode_skills_source_dir }}"
       mode: '755'
 
@@ -181,6 +183,9 @@
       loop:
         - src: opencode.json.j2
           dest: "{{ opencode_managed_config_dir }}/opencode.json"
+          mode: '644'
+        - src: orchestrator-prompt.ts.j2
+          dest: "{{ opencode_managed_config_dir }}/plugins/orchestrator-prompt/index.ts"
           mode: '644'
         - src: env.j2
           dest: "{{ opencode_compose_dir }}/.env"

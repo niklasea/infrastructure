@@ -1,33 +1,235 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  "model": "{{ opencode_default_model_alias }}",
+  "model": "{{ opencode_orchestrator_model }}",
+  "small_model": "{{ opencode_implementer_model }}",
   "providers": {
-    "{{ opencode_default_provider }}": {
+    "command-code": {
+      "name": "Command Code",
+      "env": ["CMD_API_KEY"],
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "https://api.commandcode.ai/provider/v1"
+      },
       "models": {
-        "{{ opencode_default_model_id }}-{{ opencode_default_effort }}": {
-          "modelID": "{{ opencode_default_model_id }}",
-          "name": "{{ opencode_default_model_name }} ({{ opencode_default_effort | capitalize }})",
-          "settings": {
-            "reasoningEffort": "{{ opencode_default_effort }}"
+        "minimax-m4": {
+          "modelID": "minimax/minimax-m4",
+          "name": "MiniMax M4 (Command Code)",
+{% if opencode_zdr | bool %}
+          "headers": {
+            "x-cmd-zdr": "1"
           },
-          "body": {
-            "thinking": {
-              "type": "enabled"
-            }
+{% endif %}
+          "settings": {
+            "reasoningEffort": "{{ opencode_orchestrator_effort }}"
           },
           "capabilities": {
             "tools": true,
             "input": ["text", "image"],
-            "output": ["text"]
+            "output": ["text"],
+            "reasoning": {
+              "supported": true,
+              "effort": ["low", "medium", "high", "xhigh", "max"]
+            }
           },
           "limit": {
-            "context": {{ opencode_default_model_context }},
-            "output": {{ opencode_default_model_output }}
+            "context": 1000000,
+            "output": 262144
+          },
+          "cost": {
+            "input": 0.8,
+            "output": 3.1,
+            "cache": {
+              "read": 0.05,
+              "write": 0
+            }
+          }
+        },
+        "deepseek-v4.1-flash": {
+          "modelID": "deepseek/deepseek-v4.1-flash",
+          "name": "DeepSeek V4.1 Flash (Command Code)",
+          "settings": {
+            "reasoningEffort": "{{ opencode_implementer_effort }}"
+          },
+          "capabilities": {
+            "tools": true,
+            "input": ["text", "image"],
+            "output": ["text"],
+            "reasoning": {
+              "supported": true,
+              "effort": ["low", "high", "max"]
+            }
+          },
+          "limit": {
+            "context": 1000000,
+            "output": 384000
+          },
+          "cost": {
+            "input": 0.15,
+            "output": 0.6,
+            "cache": {
+              "read": 0.003,
+              "write": 0
+            }
+          }
+        },
+        "qwen4-max": {
+          "modelID": "Qwen/Qwen4-Max",
+          "name": "Qwen 4 Max (Command Code)",
+{% if opencode_zdr | bool %}
+          "headers": {
+            "x-cmd-zdr": "1"
+          },
+{% endif %}
+          "settings": {
+            "reasoningEffort": "high"
+          },
+          "capabilities": {
+            "tools": true,
+            "input": ["text", "image", "video"],
+            "output": ["text"],
+            "reasoning": {
+              "supported": true,
+              "effort": ["low", "high", "xhigh"]
+            }
+          },
+          "limit": {
+            "context": 1000000,
+            "output": 262144
+          },
+          "cost": {
+            "input": 1.5,
+            "output": 4.5,
+            "cache": {
+              "read": 0.075,
+              "write": 1.875
+            }
+          }
+        },
+        "glm-5.4": {
+          "modelID": "zai-org/GLM-5.4",
+          "name": "GLM-5.4 (Command Code)",
+{% if opencode_zdr | bool %}
+          "headers": {
+            "x-cmd-zdr": "1"
+          },
+{% endif %}
+          "settings": {
+            "reasoningEffort": "high"
+          },
+          "capabilities": {
+            "tools": true,
+            "input": ["text", "image", "pdf"],
+            "output": ["text"],
+            "reasoning": {
+              "supported": true,
+              "effort": ["low", "high", "max"]
+            }
+          },
+          "limit": {
+            "context": 1000000,
+            "output": 131072
+          },
+          "cost": {
+            "input": 1.4,
+            "output": 4.4,
+            "cache": {
+              "read": 0.26,
+              "write": 0
+            }
+          }
+        }
+      }
+    },
+    "command-code-claude": {
+      "name": "Command Code (Claude)",
+      "env": ["CMD_API_KEY"],
+      "package": "@opencode/ai/providers/anthropic-compatible",
+      "settings": {
+        "baseURL": "https://api.commandcode.ai/provider/v1"
+      },
+{% if opencode_zdr | bool %}
+      "headers": {
+        "x-cmd-zdr": "1"
+      },
+{% endif %}
+      "models": {
+        "claude-sonnet-5-5": {
+          "modelID": "claude-sonnet-5-5",
+          "name": "Claude Sonnet 5.5 (Command Code)",
+          "settings": {
+            "reasoningEffort": "high"
+          },
+          "capabilities": {
+            "tools": true,
+            "input": ["text", "image", "pdf"],
+            "output": ["text"],
+            "reasoning": {
+              "supported": true,
+              "effort": ["low", "medium", "high", "xhigh", "max"]
+            }
+          },
+          "limit": {
+            "context": 1000000,
+            "output": 128000
+          },
+          "cost": {
+            "input": 2,
+            "output": 10,
+            "cache": {
+              "read": 0.1,
+              "write": 2.5
+            }
           }
         }
       }
     }
   },
+  "plugins": [
+    {
+      "package": "{{ opencode_fallback_plugin }}",
+      "options": {
+        "retryable_error_patterns": [
+          "usage limit",
+          "5-hour",
+          "weekly limit",
+          "allowance",
+          "credits",
+          "cmd_zdr_no_providers"
+        ],
+        "notify_on_fallback": true,
+        "agents": {
+          "build": {
+            "fallback_models": {{ opencode_orchestrator_fallback_models | to_json }}
+          },
+          "plan": {
+            "fallback_models": {{ opencode_orchestrator_fallback_models | to_json }}
+          },
+          "orchestrator": {
+            "fallback_models": {{ opencode_orchestrator_fallback_models | to_json }}
+          },
+          "general": {
+            "fallback_models": {{ opencode_implementer_fallback_models | to_json }}
+          },
+          "explore": {
+            "fallback_models": {{ opencode_implementer_fallback_models | to_json }}
+          },
+          "compaction": {
+            "fallback_models": {{ opencode_implementer_fallback_models | to_json }}
+          },
+          "review-lane": {
+            "fallback_models": {{ opencode_implementer_fallback_models | to_json }}
+          },
+          "review-refuter": {
+            "fallback_models": {{ opencode_orchestrator_fallback_models | to_json }}
+          },
+          "review-fixer": {
+            "fallback_models": {{ opencode_implementer_fallback_models | to_json }}
+          }
+        }
+      }
+    },
+    "/etc/opencode/plugins/orchestrator-prompt"
+  ],
   "default_agent": "{{ opencode_default_agent }}",
   "update": "disable",
   "websearch": {
@@ -66,15 +268,17 @@
     }
   },
   "agents": {
-    "compaction": {
-      "model": "{{ opencode_default_model }}"
-    },
     "build": {
-      "model": "{{ opencode_default_model_alias }}",
+      "model": "{{ opencode_orchestrator_model }}#{{ opencode_orchestrator_effort }}",
+      "steps": 500
+    },
+    "orchestrator": {
+      "mode": "primary",
+      "model": "{{ opencode_orchestrator_model }}#{{ opencode_orchestrator_effort }}",
       "steps": 500
     },
     "plan": {
-      "model": "{{ opencode_default_model_alias }}",
+      "model": "{{ opencode_orchestrator_model }}#{{ opencode_orchestrator_effort }}",
       "steps": 400,
       "permissions": [
         {
@@ -90,11 +294,11 @@
       ]
     },
     "general": {
-      "model": "{{ opencode_default_model_alias }}",
+      "model": "{{ opencode_implementer_model }}#{{ opencode_implementer_effort }}",
       "steps": 250
     },
     "explore": {
-      "model": "{{ opencode_default_model_alias }}",
+      "model": "{{ opencode_implementer_model }}#{{ opencode_explore_effort }}",
       "steps": 200,
       "permissions": [
         {
@@ -594,6 +798,11 @@
   ],
   "policies": [
     {
+      "action": "provider.use",
+      "resource": "commandcode",
+      "effect": "deny"
+    },
+    {
       "action": "mcp.use",
       "resource": "*",
       "effect": "deny"
@@ -616,6 +825,16 @@
     {
       "action": "plugin.use",
       "resource": "opencode.websearch.*",
+      "effect": "allow"
+    },
+    {
+      "action": "plugin.use",
+      "resource": "opencode-runtime-fallback",
+      "effect": "allow"
+    },
+    {
+      "action": "plugin.use",
+      "resource": "/etc/opencode/plugins/orchestrator-prompt",
       "effect": "allow"
     },
     {
