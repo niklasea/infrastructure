@@ -40,17 +40,21 @@ opencode_memory_limit: "4G"
 # Empty values are omitted.
 opencode_api_keys: {}
 
-opencode_default_model: deepseek/deepseek-flash
-# Root `model` does not retain a #variant, so this alias encodes the effort in a
-# custom model entry. The alias metadata mirrors the DeepSeek V4.1 Flash
-# catalog entry; update it if you change the default model.
-opencode_default_model_name: "DeepSeek V4.1 Flash"
-opencode_default_provider: "{{ opencode_default_model.split('/')[0] }}"
-opencode_default_model_id: "{{ opencode_default_model.split('/', 1)[1] }}"
-opencode_default_effort: high
-opencode_default_model_alias: "{{ opencode_default_provider }}/{{ opencode_default_model_id }}-{{ opencode_default_effort }}"
-opencode_default_model_context: 1048576
-opencode_default_model_output: 393216
+# Command Code GOAT is the metered provider for normal work. The prepaid
+# DeepSeek API is the last-resort fallback. The root `model` cannot retain a
+# #variant, so primary agents carry their effort in the model reference and the
+# TUI displays that variant.
+opencode_orchestrator_model: commandcode/minimax-m4
+opencode_orchestrator_effort: high
+opencode_implementer_model: commandcode/deepseek-v4.1-flash
+opencode_implementer_effort: high
+opencode_explore_effort: low
+opencode_direct_model: deepseek/deepseek-flash-direct
+opencode_free_model: opencode/deepseek-v4.1-flash-free
+opencode_fallback_plugin: opencode-runtime-fallback@0.3.1
+# Requests zero data retention from Command Code. If ZDR reduces the DeepSeek
+# boosted allowance, move the header from the provider to the MiniMax M4 model.
+opencode_zdr: true
 opencode_default_agent: plan
 # OpenCode's Parallel provider uses keyless mode when no key is configured.
 opencode_websearch_provider: parallel
