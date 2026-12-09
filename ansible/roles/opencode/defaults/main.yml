@@ -57,7 +57,7 @@ opencode_implementer_fallback_models:
 opencode_fallback_plugin: opencode-runtime-fallback@0.3.1
 # Request zero data retention from providers where it is available.
 opencode_zdr: true
-opencode_default_agent: plan
+opencode_default_agent: orchestrator
 # OpenCode's Parallel provider uses keyless mode when no key is configured.
 opencode_websearch_provider: parallel
 
