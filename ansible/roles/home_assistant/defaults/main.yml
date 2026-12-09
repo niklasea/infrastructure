@@ -8,8 +8,8 @@ home_assistant_entity_ids:
   work_light: light.work_lamp
   bedside_light: light.bedside_table
   presence: binary_sensor.home_occupied
-  ac_downstairs: climate.downstairs_ac
-  ac_upstairs: climate.upstairs_ac
+  ac_downstairs: climate.nanoc6_daikin_ac_daikin_ac
+  ac_upstairs: climate.nanoc6_daikin_ac_daikin_ac_2
 
 home_assistant_water_leak_sensors:
   - binary_sensor.kitchen_ikea_badring_water_leakage_sensor
@@ -42,7 +42,7 @@ home_assistant_ac:
     entity: "{{ home_assistant_entity_ids.ac_downstairs }}"
     temperature: 27
     fan_mode: medium
-    swing_mode: "off"
+    swing_mode: "vertical"
   upstairs:
     name: Upstairs AC
     entity: "{{ home_assistant_entity_ids.ac_upstairs }}"
