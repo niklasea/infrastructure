@@ -90,32 +90,19 @@
         "notify_on_fallback": true,
         "agents": {
           "build": {
-            "fallback_models": [
-              "{{ opencode_fallback_model }}#{{ opencode_implementer_effort }}"
-            ]
+            "fallback_models": {{ opencode_orchestrator_fallback_models | to_json }}
           },
           "plan": {
-            "fallback_models": [
-              "{{ opencode_fallback_model }}#{{ opencode_implementer_effort }}"
-            ]
+            "fallback_models": {{ opencode_orchestrator_fallback_models | to_json }}
           },
           "general": {
-            "fallback_models": [
-              "{{ opencode_free_model }}",
-              "{{ opencode_fallback_model }}#{{ opencode_implementer_effort }}"
-            ]
+            "fallback_models": {{ opencode_implementer_fallback_models | to_json }}
           },
           "explore": {
-            "fallback_models": [
-              "{{ opencode_free_model }}",
-              "{{ opencode_fallback_model }}#{{ opencode_explore_effort }}"
-            ]
+            "fallback_models": {{ opencode_implementer_fallback_models | to_json }}
           },
           "compaction": {
-            "fallback_models": [
-              "{{ opencode_free_model }}",
-              "{{ opencode_fallback_model }}#{{ opencode_explore_effort }}"
-            ]
+            "fallback_models": {{ opencode_implementer_fallback_models | to_json }}
           }
         }
       }
