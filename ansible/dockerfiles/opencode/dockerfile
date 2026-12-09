@@ -1,6 +1,6 @@
 # Pin the upstream V2 base; upstream :latest still points at v1.
 ARG OPENCODE_BASE_VERSION=2.4.1
-ARG REA_AGENTS_VERSION=6.10.1
+ARG REA_AGENTS_VERSION=7.0.0
 
 # Extract only the REA skill; the runtime image does not need Node or REA itself.
 FROM node:24.22.3-bookworm-slim AS rea-skill

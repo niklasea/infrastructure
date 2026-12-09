@@ -31,7 +31,10 @@ FROM debian:${DEBIAN_VERSION}-slim
 ARG NODE_VERSION=24.22.3
 # Keep the digest paired with NODE_VERSION.
 ARG NODE_SHA256=4f2b175a6d53a5c617a80dba2676238a0688cef28c6da4eba35c7d844e66fcfb
-ARG REA_AGENTS_VERSION=6.10.1
+ARG REA_AGENTS_VERSION=7.0.0
+# Keep the default in sync with opencode_rea_tool_families. The build workflow
+# passes the role value so the smoke check validates the runtime scope.
+ARG REA_MCP_TOOL_FAMILIES="session,direct,enhanced,native,artifact,electron,javascript-runtime,application"
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
@@ -45,6 +48,7 @@ RUN apt-get update \
     ca-certificates \
     curl \
     fontconfig \
+    fonts-dejavu-core \
     libfreetype6 \
     libstdc++6 \
     libx11-6 \
@@ -76,7 +80,7 @@ ENV GHIDRA_INSTALL_DIR=/opt/ghidra \
 
 # Java derives user.home from passwd rather than $HOME; Ghidra needs it writable.
 # usermod refuses to change a user with running processes, so edit passwd directly.
-RUN mkdir -p /home/rea \
+RUN mkdir -p /home/rea/tmp \
   && sed -i 's|^root:x:0:0:root:/root:|root:x:0:0:root:/home/rea:|' /etc/passwd \
   && grep -q '^root:x:0:0:root:/home/rea:' /etc/passwd \
   && ps -p 1 -o pid=,ppid=,pgid=,uid=,stat=,command= >/dev/null \
@@ -84,7 +88,15 @@ RUN mkdir -p /home/rea \
   && javac -version \
   && test -x "${GHIDRA_INSTALL_DIR}/support/analyzeHeadless" \
   && test -x "${GHIDRA_INSTALL_DIR}/Ghidra/Features/Decompiler/os/linux_x86_64/decompile" \
-  && rea --version
+  && rea --version \
+  && REA_ANALYSIS_PROVIDER=ghidra \
+     REA_MCP_OUTPUT_SCHEMA_PROFILE=compact \
+     REA_MCP_TOOL_FAMILIES="${REA_MCP_TOOL_FAMILIES}" \
+     timeout 120 rea mcp doctor --json >/dev/null \
+  && GHIDRA_HEADLESS_MAXMEM=512M \
+     timeout 600 rea analyze /bin/true --provider ghidra --json >/dev/null \
+  && rm -rf /home/rea /tmp/* \
+  && mkdir -p /home/rea/tmp
 
 # The bind-mounted home is owned by the remap user that container root maps to.
 USER root

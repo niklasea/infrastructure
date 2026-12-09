@@ -41,15 +41,19 @@ opencode_memory_limit: "4G"
 # files that OpenCode's read rules hide; narrow opencode_workspace_dir if that
 # matters. The version must match REA_AGENTS_VERSION in both Dockerfiles.
 opencode_rea_enabled: true
-opencode_rea_version: "6.10.1"
+opencode_rea_version: "7.0.0"
 opencode_rea_image: "ghcr.io/niklasea/rea:{{ opencode_rea_version }}"
 opencode_rea_service_name: rea
 opencode_rea_network: opencode-rea
 opencode_rea_port: 8765
-# REA state and temporary Ghidra data live here and are not pruned automatically.
-opencode_rea_home_dir: "{{ opencode_compose_dir }}/rea-home"
+# REA state and temporary Ghidra data live on the OpenCode data image so they
+# share its quota instead of filling the host filesystem.
+opencode_rea_home_dir: "{{ opencode_data_dir }}/rea"
 # Ghidra documents a 4 GB minimum; raise this when the host has headroom.
 opencode_rea_memory_limit: "4G"
+# Ghidra's JVM heap. Keep this below opencode_rea_memory_limit, leaving room
+# for Node, native decompilers, and the rest of the container.
+opencode_rea_ghidra_maxmem: "2G"
 # Setting this false lets REA modify the workspace, bypassing OpenCode's edit rules.
 opencode_rea_workspace_read_only: true
 opencode_rea_schema_profile: compact

@@ -43,7 +43,7 @@ services:
 {% if opencode_rea_enabled | bool %}
     depends_on:
       "{{ opencode_rea_service_name }}":
-        condition: service_healthy
+        condition: service_started
 {% endif %}
     networks:
       - default
@@ -85,6 +85,7 @@ services:
       # REA validates this at startup and only accepts lowercase levels.
       REA_LOG_LEVEL: info
       REA_ANALYSIS_PROVIDER: ghidra
+      GHIDRA_HEADLESS_MAXMEM: "{{ opencode_rea_ghidra_maxmem }}"
       REA_MCP_OUTPUT_SCHEMA_PROFILE: "{{ opencode_rea_schema_profile }}"
       TMPDIR: /home/rea/tmp
 {% if opencode_rea_tool_families | length > 0 %}

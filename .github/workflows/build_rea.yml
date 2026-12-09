@@ -26,24 +26,26 @@ concurrency:
 
 jobs:
   check:
-    name: Check pinned REA version
+    name: Check pinned REA settings
     runs-on: ubuntu-latest
     permissions:
       contents: read
     outputs:
       version: ${{ steps.version.outputs.version }}
+      families: ${{ steps.version.outputs.families }}
     steps:
       - name: Checkout source code
         uses: actions/checkout@v6
         with:
           persist-credentials: false
 
-      - name: Compare REA versions
+      - name: Compare REA settings
         id: version
         run: |
           rea="$(sed -n 's/^ARG REA_AGENTS_VERSION=//p' ansible/dockerfiles/rea/dockerfile | head -n 1)"
           skill="$(sed -n 's/^ARG REA_AGENTS_VERSION=//p' ansible/dockerfiles/opencode/dockerfile | head -n 1)"
           role="$(sed -n 's/^opencode_rea_version:[[:space:]]*//p' ansible/roles/opencode/defaults/main.yml | head -n 1 | sed 's/[[:space:]]*#.*$//' | tr -d "\"'")"
+          families="$(sed -n 's/^opencode_rea_tool_families:[[:space:]]*//p' ansible/roles/opencode/defaults/main.yml | head -n 1 | sed 's/[[:space:]]*#.*$//' | tr -d "\"'")"
           if ! printf '%s\n' "$rea" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
             echo "invalid REA version: $rea" >&2
             exit 1
@@ -52,7 +54,12 @@ jobs:
             echo "REA version mismatch: rea=$rea skill=$skill role=$role" >&2
             exit 1
           fi
+          if ! printf '%s\n' "$families" | grep -Eq '^[a-z0-9-]+(,[a-z0-9-]+)*$'; then
+            echo "invalid REA tool families: $families" >&2
+            exit 1
+          fi
           echo "version=$rea" >> "$GITHUB_OUTPUT"
+          echo "families=$families" >> "$GITHUB_OUTPUT"
 
   build:
     name: Build REA image
@@ -69,3 +76,4 @@ jobs:
       file: ansible/dockerfiles/rea/dockerfile
       build-args: |
         REA_AGENTS_VERSION=${{ needs.check.outputs.version }}
+        REA_MCP_TOOL_FAMILIES=${{ needs.check.outputs.families }}
