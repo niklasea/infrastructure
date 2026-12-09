@@ -10,15 +10,15 @@
       "settings": {
         "baseURL": "https://api.commandcode.ai/provider/v1"
       },
-{% if opencode_zdr | bool %}
-      "headers": {
-        "x-cmd-zdr": "1"
-      },
-{% endif %}
       "models": {
         "minimax-m4": {
           "modelID": "minimax/minimax-m4",
           "name": "MiniMax M4 (Command Code)",
+{% if opencode_zdr | bool %}
+          "headers": {
+            "x-cmd-zdr": "1"
+          },
+{% endif %}
           "settings": {
             "reasoningEffort": "{{ opencode_orchestrator_effort }}"
           },
