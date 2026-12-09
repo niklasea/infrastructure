@@ -205,10 +205,10 @@
           }
         }
       }
-    }
+    },
+    "{{ opencode_container_config_dir }}/plugins/orchestrator-prompt"
   ],
   "default_agent": "{{ opencode_default_agent }}",
-  "instructions": ["{{ opencode_container_config_dir }}/orchestrator.md"],
   "update": "disable",
   "websearch": {
     "provider": "{{ opencode_websearch_provider }}"
@@ -808,6 +808,16 @@
     {
       "action": "plugin.use",
       "resource": "opencode-runtime-fallback",
+      "effect": "allow"
+    },
+    {
+      "action": "plugin.use",
+      "resource": "{{ opencode_container_config_dir }}/plugins/orchestrator-prompt",
+      "effect": "allow"
+    },
+    {
+      "action": "plugin.use",
+      "resource": "orchestrator-prompt",
       "effect": "allow"
     },
     {
