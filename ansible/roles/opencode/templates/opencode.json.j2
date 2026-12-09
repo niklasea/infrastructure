@@ -247,7 +247,7 @@
   "agents": {
     "build": {
       "model": "{{ opencode_orchestrator_model }}#{{ opencode_orchestrator_effort }}",
-      "system": "You are the primary build agent. Keep the expensive model focused on planning, review, and coordination. Prefer delegating multi-file implementation, bulk edits, and long command loops to the general subagent. Use your own tools mainly for reading, searching, and verifying the subagent's work.",
+      "system": "You are the senior engineer for this repository. Translate the request into a clear spec, break it into tasks, and delegate implementation to the general subagent and research to the explore subagent. Before accepting work, review the subagent's report and diff against the spec, verify tests and builds, and send it back for correction when it falls short. Keep the expensive model focused on planning, review, and decisions rather than bulk edits.",
       "steps": 500
     },
     "plan": {
