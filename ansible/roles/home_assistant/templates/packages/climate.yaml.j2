@@ -6,7 +6,10 @@ automation:
     trigger:
       - platform: state
         entity_id: {{ home_assistant_entity_ids.presence }}
-        from: "off"
+        from:
+          - "off"
+          - "unavailable"
+          - "unknown"
         to: "on"
     condition:
       - condition: state
@@ -42,12 +45,15 @@ automation:
         at: "23:00:00"
       - platform: state
         entity_id: {{ home_assistant_entity_ids.presence }}
-        from: "off"
+        from:
+          - "off"
+          - "unavailable"
+          - "unknown"
         to: "on"
     condition:
-      - condition: template
-        value_template: >-
-          {% raw %}{{ now().hour >= 23 or now().hour < 12 }}{% endraw %}
+      - condition: time
+        after: "23:00:00"
+        before: "12:00:00"
       - condition: state
         entity_id: {{ home_assistant_entity_ids.presence }}
         state: "on"
@@ -83,9 +89,14 @@ automation:
       - platform: time
         at: "12:00:00"
     condition:
-      - condition: template
-        value_template: >-
-          {% raw %}{{ states('{% endraw %}{{ home_assistant_ac.upstairs.entity }}{% raw %}') in ['cool', 'dry', 'fan_only'] }}{% endraw %}
+      - condition: not
+        conditions:
+          - condition: state
+            entity_id: {{ home_assistant_ac.upstairs.entity }}
+            state:
+              - "off"
+              - "unavailable"
+              - "unknown"
     action:
       - service: climate.turn_off
         target:
@@ -100,9 +111,14 @@ automation:
         entity_id: {{ home_assistant_entity_ids.presence }}
         to: "off"
     condition:
-      - condition: template
-        value_template: >-
-          {% raw %}{{ states('{% endraw %}{{ ac.entity }}{% raw %}') in ['cool', 'dry', 'fan_only'] }}{% endraw %}
+      - condition: not
+        conditions:
+          - condition: state
+            entity_id: {{ ac.entity }}
+            state:
+              - "off"
+              - "unavailable"
+              - "unknown"
     action:
       - service: climate.turn_off
         target:
