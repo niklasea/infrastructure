@@ -30,6 +30,9 @@
   },
   "default_agent": "{{ opencode_default_agent }}",
   "update": "disable",
+  "worktree": {
+    "directory": "{{ opencode_container_workspace }}/.worktrees"
+  },
   "websearch": {
     "provider": "{{ opencode_websearch_provider }}"
   },
@@ -42,6 +45,7 @@
   },
   "watcher": {
     "ignore": [
+      ".worktrees/**",
       "node_modules/**",
       "dist/**",
       "build/**",

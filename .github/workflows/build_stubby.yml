@@ -30,6 +30,7 @@ jobs:
     with:
       image_name: ghcr.io/niklasea/stubby
       custom_tag: ${{ inputs.branch || 'master' }}
+      custom_tag_enable: ${{ github.ref == 'refs/heads/main' }}
       context: ansible/dockerfiles/stubby
       file: ansible/dockerfiles/stubby/dockerfile
       build-args: |

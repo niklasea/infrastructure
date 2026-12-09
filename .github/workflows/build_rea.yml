@@ -21,13 +21,17 @@ on:
   workflow_dispatch:
 
 concurrency:
+  # Do not cancel an in-flight build: the deploy resolves the per-commit sha
+  # tag this workflow publishes, and falls back to the role default image only
+  # when no push build exists for the commit.
   group: build-rea-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   check:
     name: Check pinned REA settings
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
     outputs:
