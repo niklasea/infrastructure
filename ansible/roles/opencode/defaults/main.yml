@@ -12,7 +12,6 @@ opencode_data_size: 20G
 opencode_home_dir: "{{ opencode_data_dir }}/home"
 opencode_workspace_dir: "{{ opencode_data_dir }}/workspace"
 opencode_managed_config_dir: "{{ opencode_compose_dir }}/etc-opencode"
-opencode_container_config_dir: /etc/opencode
 opencode_container_home: /home/opencode
 opencode_container_workspace: /workspace
 
@@ -57,7 +56,8 @@ opencode_implementer_fallback_models:
   - opencode/deepseek-v4.1-flash-free
   - deepseek/deepseek-flash
 opencode_fallback_plugin: opencode-runtime-fallback@0.3.1
-# Request zero data retention from providers where it is available.
+# Request zero data retention on M4, Qwen, GLM and Claude. DeepSeek stays
+# non-ZDR so ZDR metering does not replace its boosted allowance with the default one.
 opencode_zdr: true
 opencode_default_agent: orchestrator
 # OpenCode's Parallel provider uses keyless mode when no key is configured.

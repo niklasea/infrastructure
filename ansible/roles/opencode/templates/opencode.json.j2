@@ -75,6 +75,11 @@
         "qwen4-max": {
           "modelID": "Qwen/Qwen4-Max",
           "name": "Qwen 4 Max (Command Code)",
+{% if opencode_zdr | bool %}
+          "headers": {
+            "x-cmd-zdr": "1"
+          },
+{% endif %}
           "settings": {
             "reasoningEffort": "high"
           },
@@ -103,6 +108,11 @@
         "glm-5.4": {
           "modelID": "zai-org/GLM-5.4",
           "name": "GLM-5.4 (Command Code)",
+{% if opencode_zdr | bool %}
+          "headers": {
+            "x-cmd-zdr": "1"
+          },
+{% endif %}
           "settings": {
             "reasoningEffort": "high"
           },
@@ -194,6 +204,9 @@
           "plan": {
             "fallback_models": {{ opencode_orchestrator_fallback_models | to_json }}
           },
+          "orchestrator": {
+            "fallback_models": {{ opencode_orchestrator_fallback_models | to_json }}
+          },
           "general": {
             "fallback_models": {{ opencode_implementer_fallback_models | to_json }}
           },
@@ -215,7 +228,7 @@
         }
       }
     },
-    "{{ opencode_container_config_dir }}/plugins/orchestrator-prompt"
+    "/etc/opencode/plugins/orchestrator-prompt"
   ],
   "default_agent": "{{ opencode_default_agent }}",
   "update": "disable",
@@ -821,12 +834,7 @@
     },
     {
       "action": "plugin.use",
-      "resource": "{{ opencode_container_config_dir }}/plugins/orchestrator-prompt",
-      "effect": "allow"
-    },
-    {
-      "action": "plugin.use",
-      "resource": "orchestrator-prompt",
+      "resource": "/etc/opencode/plugins/orchestrator-prompt",
       "effect": "allow"
     },
     {
