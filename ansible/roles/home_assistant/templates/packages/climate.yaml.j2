@@ -1,0 +1,126 @@
+---
+automation:
+  - id: downstairs_ac_on_arrival
+    alias: Downstairs AC on arrival
+    mode: single
+    trigger:
+      - platform: state
+        entity_id: {{ home_assistant_entity_ids.presence }}
+        from:
+          - "off"
+          - "unavailable"
+          - "unknown"
+        to: "on"
+    condition:
+      - condition: state
+        entity_id: {{ home_assistant_ac.downstairs.entity }}
+        state: "off"
+    action:
+      - service: climate.set_hvac_mode
+        target:
+          entity_id: {{ home_assistant_ac.downstairs.entity }}
+        data:
+          hvac_mode: cool
+      - service: climate.set_temperature
+        target:
+          entity_id: {{ home_assistant_ac.downstairs.entity }}
+        data:
+          temperature: {{ home_assistant_ac.downstairs.temperature }}
+      - service: climate.set_fan_mode
+        target:
+          entity_id: {{ home_assistant_ac.downstairs.entity }}
+        data:
+          fan_mode: {{ home_assistant_ac.downstairs.fan_mode }}
+      - service: climate.set_swing_mode
+        target:
+          entity_id: {{ home_assistant_ac.downstairs.entity }}
+        data:
+          swing_mode: "{{ home_assistant_ac.downstairs.swing_mode }}"
+
+  - id: upstairs_ac_on_night
+    alias: Upstairs AC on at night when home
+    mode: single
+    trigger:
+      - platform: time
+        at: "23:00:00"
+      - platform: state
+        entity_id: {{ home_assistant_entity_ids.presence }}
+        from:
+          - "off"
+          - "unavailable"
+          - "unknown"
+        to: "on"
+    condition:
+      - condition: time
+        after: "23:00:00"
+        before: "06:00:00"
+      - condition: state
+        entity_id: {{ home_assistant_entity_ids.presence }}
+        state: "on"
+      - condition: state
+        entity_id: {{ home_assistant_ac.upstairs.entity }}
+        state: "off"
+    action:
+      - service: climate.set_hvac_mode
+        target:
+          entity_id: {{ home_assistant_ac.upstairs.entity }}
+        data:
+          hvac_mode: cool
+      - service: climate.set_temperature
+        target:
+          entity_id: {{ home_assistant_ac.upstairs.entity }}
+        data:
+          temperature: {{ home_assistant_ac.upstairs.temperature }}
+      - service: climate.set_fan_mode
+        target:
+          entity_id: {{ home_assistant_ac.upstairs.entity }}
+        data:
+          fan_mode: {{ home_assistant_ac.upstairs.fan_mode }}
+      - service: climate.set_swing_mode
+        target:
+          entity_id: {{ home_assistant_ac.upstairs.entity }}
+        data:
+          swing_mode: "{{ home_assistant_ac.upstairs.swing_mode }}"
+
+  - id: upstairs_ac_off_noon
+    alias: Upstairs AC off at noon
+    mode: single
+    trigger:
+      - platform: time
+        at: "12:00:00"
+    condition:
+      - condition: not
+        conditions:
+          - condition: state
+            entity_id: {{ home_assistant_ac.upstairs.entity }}
+            state:
+              - "off"
+              - "unavailable"
+              - "unknown"
+    action:
+      - service: climate.turn_off
+        target:
+          entity_id: {{ home_assistant_ac.upstairs.entity }}
+
+{% for key, ac in home_assistant_ac.items() %}
+  - id: {{ key }}_ac_off_departure
+    alias: {{ ac.name }} off when everyone leaves
+    mode: single
+    trigger:
+      - platform: state
+        entity_id: {{ home_assistant_entity_ids.presence }}
+        to: "off"
+    condition:
+      - condition: not
+        conditions:
+          - condition: state
+            entity_id: {{ ac.entity }}
+            state:
+              - "off"
+              - "unavailable"
+              - "unknown"
+    action:
+      - service: climate.turn_off
+        target:
+          entity_id: {{ ac.entity }}
+{% endfor %}
