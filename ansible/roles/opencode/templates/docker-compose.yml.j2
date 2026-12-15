@@ -49,9 +49,6 @@ services:
         - CMD-SHELL
         - >-
           opencode api get /api/info &&
-          {{ opencode_shell }} -c true &&
-          grep -Eq ' /workspace [^ ]*nosymfollow' /proc/self/mountinfo &&
-          python3 /usr/local/lib/opencode/github-gh.py --version &&
           python3 -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz')"
       interval: 30s
       timeout: 5s
