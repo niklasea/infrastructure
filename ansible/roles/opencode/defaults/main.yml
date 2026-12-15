@@ -30,7 +30,6 @@ opencode_skills_source_dir: "{{ opencode_compose_dir }}/skills-src"
 # Override with a version or SHA tag from the custom registry to pin, but only
 # tags built from OpenCode >= 2.2.6 include the websearch.use policy.
 opencode_version: v2
-opencode_port: 49374
 # Docker publish address. 0.0.0.0 keeps the role independent of any overlay;
 # the firewall belongs to the host playbook.
 opencode_bind_address: 0.0.0.0

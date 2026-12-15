@@ -1,6 +1,7 @@
 {
 	admin off
 	auto_https off
+	persist_config off
 }
 
 127.0.0.1:8080 {
@@ -10,7 +11,7 @@
 	handle_path /github/* {
 		reverse_proxy https://github.com {
 			header_up Host github.com
-			header_up Authorization "{$GH_GIT_AUTHORIZATION}"
+			header_up Authorization "{env.GH_GIT_AUTHORIZATION}"
 			header_up -X-Api-Key
 			header_up -Proxy-Authorization
 		}
