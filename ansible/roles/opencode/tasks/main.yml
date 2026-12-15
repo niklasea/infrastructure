@@ -1,18 +1,14 @@
 ---
-- name: Validate API key mappings
+- name: Require a GitHub token
   ansible.builtin.assert:
-    that:
-      - opencode_api_keys is mapping
-      - opencode_provider_api_keys is mapping
-    fail_msg: opencode_api_keys and opencode_provider_api_keys must be mappings of environment variable names to values.
+    that: opencode_github_token | length > 0
+    fail_msg: Set vault_opencode.github_token before deploying OpenCode.
     quiet: true
 
-- name: Require provider proxy secrets
+- name: Validate API key mapping
   ansible.builtin.assert:
-    that:
-      - opencode_provider_api_keys['CMD_API_KEY'] | default('') | string | trim | length > 0
-      - opencode_provider_api_keys['GH_TOKEN'] | default('') | string | trim | length > 0
-    fail_msg: Set vault_opencode.command_code_api_key and vault_opencode.github_token before deploying OpenCode.
+    that: opencode_api_keys is mapping
+    fail_msg: opencode_api_keys must be a mapping of environment variable names to values.
     quiet: true
 
 - name: Require an allowed network
@@ -26,14 +22,6 @@
   ansible.builtin.systemd:
     name: docker
     state: started
-
-- name: Ensure OpenSSL is installed
-  become: true
-  ansible.builtin.package:
-    name:
-      - ca-certificates
-      - openssl
-    state: present
 
 - name: Configure firewall
   ansible.builtin.import_role:
@@ -161,268 +149,14 @@
       mode: '755'
     - path: "{{ opencode_managed_config_dir }}/plugins/orchestrator-prompt"
       mode: '755'
-    - path: "{{ opencode_provider_proxy_ca_dir }}"
-      mode: '700'
-    - path: "{{ opencode_provider_proxy_tls_dir }}"
+    - path: "{{ opencode_github_auth_run_dir }}"
       mode: '700'
       owner: "{{ docker_remap_user }}"
       group: "{{ docker_remap_user }}"
-    - path: "{{ opencode_provider_proxy_config_dir }}"
+    - path: "{{ opencode_github_git_config_dir }}"
       mode: '755'
     - path: "{{ opencode_skills_source_dir }}"
       mode: '755'
-
-# GitHub clients resolve the sidecar through extra_hosts, so the sidecar needs
-# a certificate for GitHub that those clients trust.
-- name: Create provider proxy CA key
-  become: true
-  ansible.builtin.command:
-    argv:
-      - openssl
-      - genrsa
-      - -out
-      - "{{ opencode_provider_proxy_ca_dir }}/ca.key"
-      - "4096"
-    creates: "{{ opencode_provider_proxy_ca_dir }}/ca.key"
-  when: not ansible_check_mode
-
-- name: Restrict provider proxy CA key
-  become: true
-  ansible.builtin.file:
-    path: "{{ opencode_provider_proxy_ca_dir }}/ca.key"
-    mode: '0600'
-    owner: root
-    group: root
-  when: not ansible_check_mode
-
-- name: Create provider proxy CA certificate
-  become: true
-  ansible.builtin.command:
-    argv:
-      - openssl
-      - req
-      - -x509
-      - -new
-      - -key
-      - "{{ opencode_provider_proxy_ca_dir }}/ca.key"
-      - -sha256
-      - -days
-      - "3650"
-      - -out
-      - "{{ opencode_provider_proxy_ca_dir }}/ca.crt"
-      - -subj
-      - "/CN=OpenCode provider proxy CA"
-      - -addext
-      - "basicConstraints=critical,CA:TRUE"
-      - -addext
-      - "keyUsage=critical,keyCertSign,cRLSign"
-    creates: "{{ opencode_provider_proxy_ca_dir }}/ca.crt"
-  when: not ansible_check_mode
-
-- name: Check provider proxy CA certificate
-  become: true
-  ansible.builtin.stat:
-    path: "{{ opencode_provider_proxy_ca_dir }}/ca.crt"
-  register: _opencode_provider_proxy_ca_cert_stat
-
-- name: Check provider proxy CA certificate expiry
-  become: true
-  ansible.builtin.command:
-    cmd: "openssl x509 -in {{ opencode_provider_proxy_ca_dir }}/ca.crt -checkend 2592000 -noout"
-  register: _opencode_provider_proxy_ca_expiry
-  changed_when: false
-  failed_when: false
-  check_mode: false
-  when: _opencode_provider_proxy_ca_cert_stat.stat.exists
-
-- name: Require a valid provider proxy CA certificate
-  ansible.builtin.assert:
-    that:
-      - (_opencode_provider_proxy_ca_expiry.rc | default(1)) == 0
-    fail_msg: "{{ opencode_provider_proxy_ca_dir }}/ca.crt expires within 30 days; remove {{ opencode_provider_proxy_ca_dir }} manually to rotate the CA before deploying."
-    quiet: true
-  when: _opencode_provider_proxy_ca_cert_stat.stat.exists
-
-- name: Create provider proxy TLS key
-  become: true
-  ansible.builtin.command:
-    argv:
-      - openssl
-      - genrsa
-      - -out
-      - "{{ opencode_provider_proxy_tls_dir }}/server.key"
-      - "2048"
-    creates: "{{ opencode_provider_proxy_tls_dir }}/server.key"
-  when: not ansible_check_mode
-
-- name: Restrict provider proxy TLS key
-  become: true
-  ansible.builtin.file:
-    path: "{{ opencode_provider_proxy_tls_dir }}/server.key"
-    mode: '0600'
-    owner: "{{ docker_remap_user }}"
-    group: "{{ docker_remap_user }}"
-  when: not ansible_check_mode
-
-- name: Create provider proxy certificate extensions
-  become: true
-  ansible.builtin.copy:
-    dest: "{{ opencode_provider_proxy_ca_dir }}/server.ext"
-    mode: '0644'
-    owner: root
-    group: root
-    content: |
-      subjectAltName = DNS:github.com, DNS:api.github.com
-      extendedKeyUsage = serverAuth
-      keyUsage = digitalSignature, keyEncipherment
-  when: not ansible_check_mode
-
-- name: Check provider proxy certificate extensions
-  become: true
-  ansible.builtin.stat:
-    path: "{{ opencode_provider_proxy_ca_dir }}/server.ext"
-  register: _opencode_provider_proxy_cert_ext_stat
-
-- name: Check provider proxy TLS key
-  become: true
-  ansible.builtin.stat:
-    path: "{{ opencode_provider_proxy_tls_dir }}/server.key"
-  register: _opencode_provider_proxy_cert_key_stat
-
-- name: Record provider proxy certificate inputs
-  become: true
-  ansible.builtin.copy:
-    dest: "{{ opencode_provider_proxy_ca_dir }}/server.inputs"
-    mode: '0644'
-    owner: root
-    group: root
-    content: >-
-      {{ _opencode_provider_proxy_cert_ext_stat.stat.checksum | default('') }}
-      {{ _opencode_provider_proxy_cert_key_stat.stat.checksum | default('') }}
-      {{ _opencode_provider_proxy_ca_cert_stat.stat.checksum | default('') }}
-  register: _opencode_provider_proxy_cert_inputs
-  when:
-    - not ansible_check_mode
-    - _opencode_provider_proxy_cert_ext_stat.stat.exists
-    - _opencode_provider_proxy_cert_key_stat.stat.exists
-    - _opencode_provider_proxy_ca_cert_stat.stat.exists
-
-- name: Check provider proxy certificate
-  become: true
-  ansible.builtin.stat:
-    path: "{{ opencode_provider_proxy_tls_dir }}/server.crt"
-  register: _opencode_provider_proxy_cert_stat
-
-- name: Check provider proxy certificate expiry
-  become: true
-  ansible.builtin.command:
-    cmd: "openssl x509 -in {{ opencode_provider_proxy_tls_dir }}/server.crt -checkend 2592000 -noout"
-  register: _opencode_provider_proxy_cert_expiry
-  changed_when: false
-  failed_when: false
-  check_mode: false
-  when: _opencode_provider_proxy_cert_stat.stat.exists
-
-- name: Check provider proxy certificate signing request
-  become: true
-  ansible.builtin.stat:
-    path: "{{ opencode_provider_proxy_ca_dir }}/server.csr"
-  register: _opencode_provider_proxy_csr_stat
-
-- name: Create provider proxy certificate signing request
-  become: true
-  ansible.builtin.command:
-    argv:
-      - openssl
-      - req
-      - -new
-      - -key
-      - "{{ opencode_provider_proxy_tls_dir }}/server.key"
-      - -out
-      - "{{ opencode_provider_proxy_ca_dir }}/server.csr"
-      - -subj
-      - "/CN=github.com"
-  when: >-
-    not ansible_check_mode
-    and (_opencode_provider_proxy_cert_inputs is changed
-    or not _opencode_provider_proxy_cert_stat.stat.exists
-    or (_opencode_provider_proxy_cert_expiry.rc | default(1)) != 0
-    or not _opencode_provider_proxy_csr_stat.stat.exists)
-
-- name: Sign provider proxy certificate
-  become: true
-  ansible.builtin.command:
-    argv:
-      - openssl
-      - x509
-      - -req
-      - -in
-      - "{{ opencode_provider_proxy_ca_dir }}/server.csr"
-      - -CA
-      - "{{ opencode_provider_proxy_ca_dir }}/ca.crt"
-      - -CAkey
-      - "{{ opencode_provider_proxy_ca_dir }}/ca.key"
-      - -set_serial
-      - "1"
-      - -days
-      - "825"
-      - -sha256
-      - -extfile
-      - "{{ opencode_provider_proxy_ca_dir }}/server.ext"
-      - -out
-      - "{{ opencode_provider_proxy_tls_dir }}/server.crt"
-  register: _opencode_provider_proxy_certificate
-  when: >-
-    not ansible_check_mode
-    and (_opencode_provider_proxy_cert_inputs is changed
-    or not _opencode_provider_proxy_cert_stat.stat.exists
-    or (_opencode_provider_proxy_cert_expiry.rc | default(1)) != 0
-    or not _opencode_provider_proxy_csr_stat.stat.exists)
-
-- name: Set provider proxy CA file permissions
-  become: true
-  ansible.builtin.file:
-    path: "{{ item }}"
-    mode: '0644'
-    owner: root
-    group: root
-  loop:
-    - "{{ opencode_provider_proxy_ca_dir }}/ca.crt"
-    - "{{ opencode_provider_proxy_ca_dir }}/server.ext"
-    - "{{ opencode_provider_proxy_ca_dir }}/server.csr"
-  when: not ansible_check_mode
-
-- name: Set provider proxy certificate permissions
-  become: true
-  ansible.builtin.file:
-    path: "{{ opencode_provider_proxy_tls_dir }}/server.crt"
-    mode: '0644'
-    owner: "{{ docker_remap_user }}"
-    group: "{{ docker_remap_user }}"
-  when: not ansible_check_mode
-
-- name: Read system CA bundle
-  become: true
-  ansible.builtin.slurp:
-    src: /etc/ssl/certs/ca-certificates.crt
-  register: _opencode_system_ca
-  when: not ansible_check_mode
-
-- name: Read provider proxy CA certificate
-  become: true
-  ansible.builtin.slurp:
-    src: "{{ opencode_provider_proxy_ca_dir }}/ca.crt"
-  register: _opencode_proxy_ca
-  when: not ansible_check_mode
-
-- name: Install GitHub proxy CA bundle
-  become: true
-  ansible.builtin.copy:
-    dest: "{{ opencode_managed_config_dir }}/github-ca-bundle.crt"
-    mode: '0644'
-    content: "{{ ((_opencode_system_ca.content | default('')) | b64decode) ~ '\n' ~ ((_opencode_proxy_ca.content | default('')) | b64decode) }}"
-  register: _opencode_provider_proxy_ca_bundle
-  when: not ansible_check_mode
 
 - name: Install skills source
   become: true
@@ -463,8 +197,8 @@
           dest: "{{ opencode_compose_dir }}/.env"
           mode: '600'
           no_log: true
-        - src: provider-proxy-env.j2
-          dest: "{{ opencode_compose_dir }}/provider-proxy.env"
+        - src: github-auth-env.j2
+          dest: "{{ opencode_compose_dir }}/github-auth.env"
           mode: '600'
           no_log: true
         - src: docker-compose.yml.j2
@@ -474,13 +208,21 @@
         label: "{{ item.dest }}"
       no_log: "{{ item.no_log | default(false) }}"
 
-    - name: Add provider proxy configuration
+    - name: Add GitHub git proxy configuration
       become: true
       ansible.builtin.template:
-        src: provider-proxy.Caddyfile.j2
-        dest: "{{ opencode_provider_proxy_caddyfile }}"
+        src: github-git.Caddyfile.j2
+        dest: "{{ opencode_github_git_caddyfile }}"
         mode: '644'
-      register: _opencode_provider_proxy_configuration
+      register: _opencode_github_git_configuration
+
+    - name: Install bubblewrap seccomp profile
+      become: true
+      ansible.builtin.copy:
+        src: seccomp-bwrap.json
+        dest: "{{ opencode_bwrap_seccomp_profile }}"
+        mode: '0644'
+      register: _opencode_bwrap_seccomp_profile
 
     - name: Check service configuration
       become: true
@@ -526,6 +268,44 @@
         (_opencode_image_before.images | map(attribute='Id') | list)
         != (_opencode_image_after.images | map(attribute='Id') | list)
 
+    - name: Inspect the OpenCode container
+      become: true
+      community.docker.docker_container_info:
+        name: opencode
+      register: _opencode_container
+      failed_when: false
+
+    - name: Set whether the OpenCode container is running
+      ansible.builtin.set_fact:
+        _opencode_container_running: >-
+          {{ (_opencode_container.container | default({})).get('State', {}).get('Running', false) }}
+
+    - name: Seed service configuration in the running container
+      become: true
+      community.docker.docker_container_exec:
+        container: opencode
+        argv:
+          - service
+          - set
+          - "{{ item.key }}"
+          - "{{ item.value }}"
+      loop:
+        - key: hostname
+          value: 0.0.0.0
+        - key: port
+          value: "{{ opencode_port }}"
+      loop_control:
+        label: "{{ item.key }}"
+      when: >-
+        _opencode_container_running | bool
+        and (
+          not _opencode_service_configuration.stat.exists
+          or ((_opencode_service_configuration_content.content | b64decode | from_json)[item.key] | default('')) | string
+          != item.value | string
+        )
+      register: _opencode_service_configuration_seed
+      changed_when: true
+
     - name: Seed service configuration
       become: true
       community.docker.docker_compose_v2_run:
@@ -546,10 +326,13 @@
       loop_control:
         label: "{{ item.key }}"
       when: >-
-        not _opencode_service_configuration.stat.exists
-        or ((_opencode_service_configuration_content.content | b64decode | from_json)[item.key] | default('')) | string
-        != item.value | string
-      register: _opencode_service_configuration_seed
+        not (_opencode_container_running | bool)
+        and (
+          not _opencode_service_configuration.stat.exists
+          or ((_opencode_service_configuration_content.content | b64decode | from_json)[item.key] | default('')) | string
+          != item.value | string
+        )
+      register: _opencode_service_configuration_seed_run
       changed_when: true
 
     - name: Start OpenCode
@@ -563,20 +346,33 @@
         wait: true
         wait_timeout: 120
 
-    - name: Recreate provider proxy
+    - name: Recreate GitHub Git proxy
       become: true
       community.docker.docker_compose_v2:
         project_src: "{{ opencode_compose_dir }}"
         services:
-          - provider-proxy
+          - github-git
+        state: "present"
+        pull: "missing"
+        recreate: "always"
+        wait: true
+        wait_timeout: 120
+      when: _opencode_github_git_configuration is changed
+
+    - name: Recreate GitHub GH helper
+      become: true
+      community.docker.docker_compose_v2:
+        project_src: "{{ opencode_compose_dir }}"
+        services:
+          - github-gh
         state: "present"
         pull: "missing"
         recreate: "always"
         wait: true
         wait_timeout: 120
       when: >-
-        _opencode_provider_proxy_configuration is changed
-        or _opencode_provider_proxy_certificate is changed
+        _opencode_bwrap_seccomp_profile is changed
+        or _opencode_image_after is changed
 
     - name: Recreate OpenCode
       become: true
@@ -591,8 +387,10 @@
         wait_timeout: 120
       when: >-
         _opencode_service_configuration_seed is changed
+        or _opencode_service_configuration_seed_run is changed
         or _opencode_skills_source is changed
-        or _opencode_provider_proxy_ca_bundle is changed
+        or _opencode_bwrap_seccomp_profile is changed
+        or _opencode_image_after is changed
   rescue:
     - name: Check whether the compose file exists after the failure
       become: true

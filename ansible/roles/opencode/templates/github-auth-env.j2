@@ -1,0 +1,5 @@
+{% set github_token = opencode_github_token | trim %}
+{% if github_token %}
+GH_TOKEN={{ github_token }}
+GH_GIT_AUTHORIZATION=Basic {{ ('x-access-token:' ~ github_token) | b64encode | trim }}
+{% endif %}

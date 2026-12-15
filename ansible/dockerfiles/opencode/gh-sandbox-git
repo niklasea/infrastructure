@@ -1,0 +1,2 @@
+#!/bin/sh
+exec env -u GH_TOKEN -u GH_GIT_AUTHORIZATION /usr/bin/git "$@"

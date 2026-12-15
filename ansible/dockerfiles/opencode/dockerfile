@@ -2,15 +2,21 @@
 ARG OPENCODE_BASE_VERSION=2.4.1
 FROM ghcr.io/anomalyco/opencode:${OPENCODE_BASE_VERSION}
 
-ARG APK_PACKAGES="git ca-certificates github-cli python3 py3-pip"
+ARG APK_PACKAGES="git bubblewrap ca-certificates github-cli python3 py3-pip"
 
-COPY --chmod=755 git-askpass.sh /usr/local/bin/git-askpass
+COPY --chmod=755 opencode-shell /usr/local/bin/opencode-shell
+COPY --chmod=755 github-gh.py /usr/local/lib/opencode/github-gh.py
+COPY --chmod=755 gh-sandbox-git /usr/local/lib/opencode/gh-sandbox-git
 
 # hadolint ignore=DL3018
 RUN apk add --no-cache ${APK_PACKAGES} \
+  && mkdir -p /usr/local/lib/opencode/sandbox-bin /usr/local/lib/opencode/gh-sandbox-bin \
+  && ln -s /usr/local/lib/opencode/github-gh.py /usr/local/lib/opencode/sandbox-bin/gh \
+  && ln -s /usr/local/lib/opencode/gh-sandbox-git /usr/local/lib/opencode/gh-sandbox-bin/git \
   && git config --system user.name "OpenCode" \
   && git config --system user.email "opencode@localhost" \
-  && git config --system core.askpass /usr/local/bin/git-askpass
+  && git config --system url."http://github-git:8080/github/".insteadOf "https://github.com/" \
+  && git config --system --add url."http://github-git:8080/github/".insteadOf "git@github.com:"
 
 USER root
 
