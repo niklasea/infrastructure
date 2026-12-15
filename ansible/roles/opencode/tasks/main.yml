@@ -141,6 +141,10 @@
       mode: '700'
       owner: "{{ docker_remap_user }}"
       group: "{{ docker_remap_user }}"
+    - path: "{{ opencode_workspace_server_dir }}"
+      mode: '700'
+      owner: "{{ docker_remap_user }}"
+      group: "{{ docker_remap_user }}"
     - path: "{{ opencode_home_dir }}/.config/opencode"
       mode: '700'
       owner: "{{ docker_remap_user }}"
@@ -157,6 +161,32 @@
       mode: '755'
     - path: "{{ opencode_skills_source_dir }}"
       mode: '755'
+
+- name: Mount the server workspace view without symlink following
+  become: true
+  ansible.posix.mount:
+    path: "{{ opencode_workspace_server_dir }}"
+    src: "{{ opencode_workspace_dir }}"
+    fstype: none
+    opts: bind,nosymfollow
+    state: mounted
+  when: not ansible_check_mode
+
+- name: Check the server workspace mount options
+  become: true
+  ansible.builtin.command:
+    cmd: "findmnt -n -o OPTIONS --target {{ opencode_workspace_server_dir }}"
+  register: _opencode_workspace_server_mount_options
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Require nosymfollow on the server workspace mount
+  ansible.builtin.assert:
+    that:
+      - "'nosymfollow' in _opencode_workspace_server_mount_options.stdout"
+    fail_msg: "{{ opencode_workspace_server_dir }} must be mounted with nosymfollow."
+    quiet: true
+  when: not ansible_check_mode
 
 - name: Install skills source
   become: true

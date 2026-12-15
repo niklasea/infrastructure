@@ -1,5 +1,6 @@
 #!/bin/sh
 set -eu
+sandbox_workspace="${OPENCODE_SANDBOX_WORKSPACE:-/workspace-sandbox}"
 cwd=$(pwd)
 case "$cwd" in
   /workspace|/workspace/*) ;;
@@ -30,7 +31,7 @@ exec bwrap \
   --dir /home/opencode/.config \
   --dir /home/opencode/.config/opencode \
   --ro-bind-try /home/opencode/.config/opencode/skills /home/opencode/.config/opencode/skills \
-  --bind /workspace /workspace \
+  --bind "$sandbox_workspace" /workspace \
   --ro-bind /run/opencode /run/opencode \
   --clearenv \
   --setenv PATH /usr/local/lib/opencode/sandbox-bin:/usr/local/bin:/usr/bin:/bin:/sbin:/usr/sbin \

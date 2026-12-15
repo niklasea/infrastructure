@@ -23,6 +23,7 @@ services:
     environment:
       HOME: "{{ opencode_container_home }}"
       GIT_TERMINAL_PROMPT: "0"
+      OPENCODE_SANDBOX_WORKSPACE: "{{ opencode_container_sandbox_workspace }}"
     env_file:
       - .env
     depends_on:
@@ -34,7 +35,8 @@ services:
       - /tmp:rw,noexec,nosuid,nodev,size=1g
     volumes:
       - "{{ opencode_home_dir }}:{{ opencode_container_home }}"
-      - "{{ opencode_workspace_dir }}:{{ opencode_container_workspace }}"
+      - "{{ opencode_workspace_server_dir }}:{{ opencode_container_workspace }}"
+      - "{{ opencode_workspace_dir }}:{{ opencode_container_sandbox_workspace }}"
       - "{{ opencode_managed_config_dir }}:/etc/opencode:ro"
       - "{{ opencode_github_auth_run_dir }}:/run/opencode:ro"
       - "{{ opencode_skills_source_dir }}:{{ opencode_container_home }}/.config/opencode/skills:ro"
@@ -51,7 +53,7 @@ services:
       - no-new-privileges:true
       - "seccomp:{{ opencode_bwrap_seccomp_profile }}"
     healthcheck:
-      test: ["CMD-SHELL", "opencode api get /api/info && {{ opencode_shell }} -c true"]
+      test: ["CMD-SHELL", "opencode api get /api/info && {{ opencode_shell }} -c true && grep -Eq ' /workspace [^ ]*nosymfollow' /proc/self/mountinfo"]
       interval: 30s
       timeout: 5s
       retries: 3

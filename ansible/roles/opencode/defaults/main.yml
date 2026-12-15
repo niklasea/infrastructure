@@ -11,9 +11,13 @@ opencode_data_image: "{{ opencode_compose_dir }}/data.img"
 opencode_data_size: 20G
 opencode_home_dir: "{{ opencode_data_dir }}/home"
 opencode_workspace_dir: "{{ opencode_data_dir }}/workspace"
+# Server file tools mount this no-symlink-follow view of the workspace; the
+# shell sandbox mounts the original view so repository symlinks still work.
+opencode_workspace_server_dir: "{{ opencode_data_dir }}/workspace-server"
 opencode_managed_config_dir: "{{ opencode_compose_dir }}/etc-opencode"
 opencode_container_home: /home/opencode
 opencode_container_workspace: /workspace
+opencode_container_sandbox_workspace: /workspace-sandbox
 
 # Host checkout of the skills repository. The checkout is mounted read-only
 # over the global skills, agents, and AGENTS.md paths, so updating it and
