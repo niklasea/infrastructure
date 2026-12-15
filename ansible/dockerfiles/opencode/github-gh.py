@@ -20,6 +20,20 @@ ALLOWED_PR = {
     "status",
     "view",
 }
+FORMATTABLE_PR = {"checks", "list", "status", "view"}
+
+
+def has_formatter_arg(argv):
+    for arg in argv:
+        if arg in ("--jq", "-q", "--template"):
+            return True
+        if arg.startswith("--jq=") or arg.startswith("--template="):
+            return True
+        if arg.startswith("-q") and not arg.startswith("--"):
+            return True
+        if arg.startswith("-t") and not arg.startswith("--"):
+            return True
+    return False
 
 
 def allowed(argv):
@@ -28,8 +42,10 @@ def allowed(argv):
     if argv == ["auth", "status"]:
         return True
     if argv and argv[0] == "search":
-        return True
-    return len(argv) >= 2 and argv[0] == "pr" and argv[1] in ALLOWED_PR
+        return not has_formatter_arg(argv[1:])
+    if len(argv) >= 2 and argv[0] == "pr" and argv[1] in ALLOWED_PR:
+        return argv[1] not in FORMATTABLE_PR or not has_formatter_arg(argv[2:])
+    return False
 
 
 def resolve_cwd(cwd):

@@ -51,7 +51,7 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
-      - "seccomp:{{ opencode_bwrap_seccomp_profile }}"
+      - seccomp=unconfined
     healthcheck:
       test: ["CMD-SHELL", "opencode api get /api/info && {{ opencode_shell }} -c true && grep -Eq ' /workspace [^ ]*nosymfollow' /proc/self/mountinfo"]
       interval: 30s
@@ -127,7 +127,7 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
-      - "seccomp:{{ opencode_bwrap_seccomp_profile }}"
+      - seccomp=unconfined
     healthcheck:
       test: ["CMD", "python3", "/usr/local/lib/opencode/github-gh.py", "--version"]
       interval: 30s

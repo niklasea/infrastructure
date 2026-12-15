@@ -1208,6 +1208,26 @@
       "action": "tool.use",
       "resource": "edit:/proc/*",
       "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "external_directory:{{ opencode_container_home }}/.local/share/opencode/*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "external_directory:{{ opencode_container_home }}/.config/opencode/*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "external_directory:/etc/opencode/*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "external_directory:/proc/*",
+      "effect": "deny"
     }
   ]
 }
