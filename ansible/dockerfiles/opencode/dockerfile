@@ -1,9 +1,13 @@
 # Pin the upstream V2 base; upstream :latest still points at v1.
 ARG OPENCODE_BASE_VERSION=2.4.1
+ARG CADDY_IMAGE="caddy:2.11.9@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7"
+FROM ${CADDY_IMAGE} AS caddy
 FROM ghcr.io/anomalyco/opencode:${OPENCODE_BASE_VERSION}
 
 ARG APK_PACKAGES="git bubblewrap ca-certificates github-cli python3 py3-pip"
 
+COPY --from=caddy /usr/bin/caddy /usr/local/bin/caddy
+COPY --chmod=755 opencode-entrypoint /usr/local/bin/opencode-entrypoint
 COPY --chmod=755 opencode-shell /usr/local/bin/opencode-shell
 COPY --chmod=755 github-gh.py /usr/local/lib/opencode/github-gh.py
 COPY --chmod=755 gh-sandbox-git /usr/local/lib/opencode/gh-sandbox-git
@@ -15,9 +19,10 @@ RUN apk add --no-cache ${APK_PACKAGES} \
   && ln -s /usr/local/lib/opencode/gh-sandbox-git /usr/local/lib/opencode/gh-sandbox-bin/git \
   && git config --system user.name "OpenCode" \
   && git config --system user.email "opencode@localhost" \
-  && git config --system url."http://github-git:8080/github/".insteadOf "https://github.com/" \
-  && git config --system --add url."http://github-git:8080/github/".insteadOf "git@github.com:"
+  && git config --system url."http://127.0.0.1:8080/github/".insteadOf "https://github.com/" \
+  && git config --system --add url."http://127.0.0.1:8080/github/".insteadOf "git@github.com:"
 
 USER root
 
 EXPOSE 49374
+ENTRYPOINT ["/usr/local/bin/opencode-entrypoint"]

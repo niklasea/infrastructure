@@ -45,15 +45,6 @@ opencode_memory_limit: "4G"
 opencode_api_keys: {}
 
 opencode_shell: /usr/local/bin/opencode-shell
-opencode_github_git_image: "caddy:2.11.9@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7"
-# The git proxy only accepts traffic from the fixed OpenCode container address.
-opencode_github_auth_subnet: 172.30.250.0/24
-opencode_github_git_ip: 172.30.250.2
-opencode_github_client_ip: 172.30.250.3
-opencode_github_gh_ip: 172.30.250.4
-opencode_github_git_config_dir: "{{ opencode_compose_dir }}/github-git-config"
-opencode_github_git_caddyfile: "{{ opencode_github_git_config_dir }}/Caddyfile"
-opencode_github_auth_run_dir: "{{ opencode_compose_dir }}/run"
 
 # Command Code is the metered provider for normal work. The prepaid DeepSeek
 # API is the last-resort fallback. The root `model` cannot retain a #variant, so

@@ -153,12 +153,6 @@
       mode: '755'
     - path: "{{ opencode_managed_config_dir }}/plugins/orchestrator-prompt"
       mode: '755'
-    - path: "{{ opencode_github_auth_run_dir }}"
-      mode: '700'
-      owner: "{{ docker_remap_user }}"
-      group: "{{ docker_remap_user }}"
-    - path: "{{ opencode_github_git_config_dir }}"
-      mode: '755'
     - path: "{{ opencode_skills_source_dir }}"
       mode: '755'
 
@@ -227,10 +221,6 @@
           dest: "{{ opencode_compose_dir }}/.env"
           mode: '600'
           no_log: true
-        - src: github-auth-env.j2
-          dest: "{{ opencode_compose_dir }}/github-auth.env"
-          mode: '600'
-          no_log: true
         - src: docker-compose.yml.j2
           dest: "{{ opencode_compose_dir }}/docker-compose.yml"
           mode: '640'
@@ -242,7 +232,7 @@
       become: true
       ansible.builtin.template:
         src: github-git.Caddyfile.j2
-        dest: "{{ opencode_github_git_caddyfile }}"
+        dest: "{{ opencode_managed_config_dir }}/Caddyfile"
         mode: '644'
       register: _opencode_github_git_configuration
 
@@ -368,32 +358,6 @@
         wait: true
         wait_timeout: 120
 
-    - name: Recreate GitHub Git proxy
-      become: true
-      community.docker.docker_compose_v2:
-        project_src: "{{ opencode_compose_dir }}"
-        services:
-          - github-git
-        state: "present"
-        pull: "missing"
-        recreate: "always"
-        wait: true
-        wait_timeout: 120
-      when: _opencode_github_git_configuration is changed
-
-    - name: Recreate GitHub GH helper
-      become: true
-      community.docker.docker_compose_v2:
-        project_src: "{{ opencode_compose_dir }}"
-        services:
-          - github-gh
-        state: "present"
-        pull: "missing"
-        recreate: "always"
-        wait: true
-        wait_timeout: 120
-      when: _opencode_image_after is changed
-
     - name: Recreate OpenCode
       become: true
       community.docker.docker_compose_v2:
@@ -410,6 +374,7 @@
         or _opencode_service_configuration_seed_run is changed
         or _opencode_skills_source is changed
         or _opencode_image_after is changed
+        or _opencode_github_git_configuration is changed
   rescue:
     - name: Check whether the compose file exists after the failure
       become: true

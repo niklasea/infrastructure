@@ -3,16 +3,11 @@
 	auto_https off
 }
 
-:8080 {
+127.0.0.1:8080 {
 	handle /healthz {
 		respond "ok" 200
 	}
-	@git_client {
-		remote_ip {{ opencode_github_client_ip }}
-		path /github/*
-	}
-	handle @git_client {
-		uri strip_prefix /github
+	handle_path /github/* {
 		reverse_proxy https://github.com {
 			header_up Host github.com
 			header_up Authorization "{$GH_GIT_AUTHORIZATION}"

@@ -26,25 +26,17 @@ services:
       OPENCODE_SANDBOX_WORKSPACE: "{{ opencode_container_sandbox_workspace }}"
     env_file:
       - .env
-    depends_on:
-      github-git:
-        condition: service_healthy
-      github-gh:
-        condition: service_healthy
     tmpfs:
       - /tmp:rw,noexec,nosuid,nodev,size=1g
+      - /run/opencode:rw,noexec,nosuid,nodev,size=1m
     volumes:
       - "{{ opencode_home_dir }}:{{ opencode_container_home }}"
       - "{{ opencode_workspace_server_dir }}:{{ opencode_container_workspace }}"
       - "{{ opencode_workspace_dir }}:{{ opencode_container_sandbox_workspace }}"
       - "{{ opencode_managed_config_dir }}:/etc/opencode:ro"
-      - "{{ opencode_github_auth_run_dir }}:/run/opencode:ro"
       - "{{ opencode_skills_source_dir }}:{{ opencode_container_home }}/.config/opencode/skills:ro"
       - "{{ opencode_skills_source_dir }}/agents:{{ opencode_container_home }}/.config/opencode/agents:ro"
       - "{{ opencode_skills_source_dir }}/global/AGENTS.md:{{ opencode_container_home }}/.config/opencode/AGENTS.md:ro"
-    networks:
-      opencode:
-        ipv4_address: "{{ opencode_github_client_ip }}"
     ports:
       - "{{ opencode_bind_address }}:{{ opencode_port }}:{{ opencode_port }}"
     cap_drop:
@@ -53,90 +45,15 @@ services:
       - no-new-privileges:true
       - seccomp=unconfined
     healthcheck:
-      test: ["CMD-SHELL", "opencode api get /api/info && {{ opencode_shell }} -c true && grep -Eq ' /workspace [^ ]*nosymfollow' /proc/self/mountinfo"]
+      test:
+        - CMD-SHELL
+        - >-
+          opencode api get /api/info &&
+          {{ opencode_shell }} -c true &&
+          grep -Eq ' /workspace [^ ]*nosymfollow' /proc/self/mountinfo &&
+          python3 /usr/local/lib/opencode/github-gh.py --version &&
+          python3 -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz')"
       interval: 30s
       timeout: 5s
       retries: 3
       start_period: 30s
-
-  github-git:
-    image: "{{ opencode_github_git_image }}"
-    container_name: opencode-github-git
-    restart: unless-stopped
-    command:
-      - caddy
-      - run
-      - --config
-      - /etc/caddy-config/Caddyfile
-      - --adapter
-      - caddyfile
-    init: true
-    read_only: true
-    stop_grace_period: 30s
-    pids_limit: 128
-    mem_limit: 128M
-    memswap_limit: 128M
-    env_file:
-      - github-auth.env
-    tmpfs:
-      - /config:rw,noexec,nosuid,nodev,size=1m
-      - /data:rw,noexec,nosuid,nodev,size=1m
-      - /tmp:rw,noexec,nosuid,nodev,size=1m
-    volumes:
-      - "{{ opencode_github_git_config_dir }}:/etc/caddy-config:ro"
-    networks:
-      opencode:
-        ipv4_address: "{{ opencode_github_git_ip }}"
-    cap_drop:
-      - ALL
-    security_opt:
-      - no-new-privileges:true
-    healthcheck:
-      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8080/healthz"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 5s
-
-  github-gh:
-    image: "ghcr.io/niklasea/opencode:{{ opencode_version }}"
-    container_name: opencode-github-gh
-    restart: unless-stopped
-    entrypoint:
-      - python3
-      - /usr/local/lib/opencode/github-gh.py
-      - serve
-    working_dir: "{{ opencode_container_workspace }}"
-    init: true
-    read_only: true
-    stop_grace_period: 30s
-    pids_limit: 256
-    mem_limit: 256M
-    memswap_limit: 256M
-    env_file:
-      - github-auth.env
-    tmpfs:
-      - /tmp:rw,noexec,nosuid,nodev,size=128m
-    volumes:
-      - "{{ opencode_workspace_dir }}:/workspace"
-      - "{{ opencode_github_auth_run_dir }}:/run/opencode"
-    networks:
-      opencode:
-        ipv4_address: "{{ opencode_github_gh_ip }}"
-    cap_drop:
-      - ALL
-    security_opt:
-      - no-new-privileges:true
-      - seccomp=unconfined
-    healthcheck:
-      test: ["CMD", "python3", "/usr/local/lib/opencode/github-gh.py", "--version"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 5s
-
-networks:
-  opencode:
-    ipam:
-      config:
-        - subnet: "{{ opencode_github_auth_subnet }}"

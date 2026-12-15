@@ -9,6 +9,7 @@ import sys
 
 SOCKET_PATH = "/run/opencode/gh.sock"
 WORKSPACE = "/workspace"
+WORKSPACE_SOURCE = os.environ.get("OPENCODE_SANDBOX_WORKSPACE", "/workspace-sandbox")
 ALLOWED_PR = {
     "checks",
     "comment",
@@ -119,7 +120,7 @@ def run_gh(request):
         "--tmpfs",
         "/tmp",
         "--bind",
-        WORKSPACE,
+        WORKSPACE_SOURCE,
         WORKSPACE,
         "--chdir",
         cwd,
