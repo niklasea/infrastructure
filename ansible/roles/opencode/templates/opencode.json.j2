@@ -137,6 +137,72 @@
               "write": 0
             }
           }
+        },
+        "muse-ember-1-1": {
+          "modelID": "meta/muse-ember-1.1",
+          "name": "Muse Ember 1.1 (Command Code)",
+{% if opencode_zdr | bool %}
+          "headers": {
+            "x-cmd-zdr": "1"
+          },
+{% endif %}
+          "settings": {
+            "reasoningEffort": "high"
+          },
+          "capabilities": {
+            "tools": true,
+            "input": ["text", "image"],
+            "output": ["text"],
+            "reasoning": {
+              "supported": true,
+              "effort": ["low", "medium", "high", "xhigh", "max"]
+            }
+          },
+          "limit": {
+            "context": 1048576,
+            "output": 524288
+          },
+          "cost": {
+            "input": 0.07,
+            "output": 0.35,
+            "cache": {
+              "read": 0.002,
+              "write": 0
+            }
+          }
+        },
+        "kimi-k3-1-pro": {
+          "modelID": "moonshotai/Kimi-K3.1-Pro",
+          "name": "Kimi K3.1 Pro (Command Code)",
+{% if opencode_zdr | bool %}
+          "headers": {
+            "x-cmd-zdr": "1"
+          },
+{% endif %}
+          "settings": {
+            "reasoningEffort": "high"
+          },
+          "capabilities": {
+            "tools": true,
+            "input": ["text", "image"],
+            "output": ["text"],
+            "reasoning": {
+              "supported": true,
+              "effort": ["low", "high", "max"]
+            }
+          },
+          "limit": {
+            "context": 1048576,
+            "output": 1048576
+          },
+          "cost": {
+            "input": 2,
+            "output": 10,
+            "cache": {
+              "read": 0.2,
+              "write": 0
+            }
+          }
         }
       }
     },
