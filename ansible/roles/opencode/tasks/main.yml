@@ -1,20 +1,11 @@
 ---
-- name: Require a GitHub token
+- name: Validate required configuration
   ansible.builtin.assert:
-    that: opencode_github_token | length > 0
-    fail_msg: Set vault_opencode.github_token before deploying OpenCode.
-    quiet: true
-
-- name: Validate API key mapping
-  ansible.builtin.assert:
-    that: opencode_api_keys is mapping
-    fail_msg: opencode_api_keys must be a mapping of environment variable names to values.
-    quiet: true
-
-- name: Require an allowed network
-  ansible.builtin.assert:
-    that: opencode_allowed_network | length > 0
-    fail_msg: Set opencode_allowed_network to the source network allowed to reach OpenCode.
+    that:
+      - opencode_github_token | length > 0
+      - opencode_api_keys is mapping
+      - opencode_allowed_network | length > 0
+    fail_msg: Set the OpenCode GitHub token, API key mapping, and allowed network before deploying.
     quiet: true
 
 - name: Ensure Docker is running
@@ -47,64 +38,33 @@
     state: directory
     mode: '755'
 
-- name: Check the data filesystem image
+- name: Check the data image
   become: true
   ansible.builtin.stat:
     path: "{{ opencode_data_image }}"
-  register: _opencode_data_image_stat
+  register: _opencode_data_image
 
-- name: Create the data filesystem image
+- name: Create the data image
   become: true
   ansible.builtin.command:
     cmd: "truncate -s {{ opencode_data_size }} {{ opencode_data_image }}"
-  when: not _opencode_data_image_stat.stat.exists or _opencode_data_image_stat.stat.size == 0
-  register: _opencode_data_image_create
+  when: not _opencode_data_image.stat.exists or _opencode_data_image.stat.size == 0
+  register: _opencode_data_image_created
 
 - name: Restrict the data image permissions
   become: true
   ansible.builtin.file:
     path: "{{ opencode_data_image }}"
     mode: '0600'
-  when: _opencode_data_image_stat.stat.exists or (_opencode_data_image_create is changed and not ansible_check_mode)
+  when: _opencode_data_image.stat.exists or (_opencode_data_image_created is changed and not ansible_check_mode)
 
-- name: Inspect the data filesystem
-  become: true
-  ansible.builtin.command:
-    cmd: "blkid -o value -s TYPE {{ opencode_data_image }}"
-  register: _opencode_data_filesystem
-  changed_when: false
-  failed_when: false
-  check_mode: false
-
-- name: Check whether the data filesystem is mounted
-  become: true
-  ansible.builtin.command:
-    cmd: "mountpoint -q {{ opencode_data_dir }}"
-  register: _opencode_data_mounted
-  changed_when: false
-  failed_when: false
-  check_mode: false
-
-# A probe failure is not proof that the image is unformatted; only format a
-# freshly created image so an unreadable or damaged image is never overwritten.
-- name: Format the data filesystem
+- name: Format the data image
   become: true
   ansible.builtin.command:
     cmd: "mkfs.ext4 -F -L opencode-data {{ opencode_data_image }}"
   when:
-    - _opencode_data_mounted.rc != 0
-    - _opencode_data_image_create is changed
-
-- name: Verify the existing data filesystem
-  become: true
-  ansible.builtin.assert:
-    that:
-      - _opencode_data_filesystem.rc == 0
-      - _opencode_data_filesystem.stdout | trim == 'ext4'
-    fail_msg: "{{ opencode_data_image }} exists but is not an ext4 filesystem; remove it manually to recreate it."
-  when:
-    - _opencode_data_image_stat.stat.exists
-    - not (_opencode_data_image_create is changed)
+    - _opencode_data_image_created is changed
+    - not ansible_check_mode
 
 - name: Create the data mountpoint
   become: true
@@ -131,8 +91,6 @@
     owner: "{{ item.owner | default(omit) }}"
     group: "{{ item.group | default(omit) }}"
   loop:
-    - path: "{{ opencode_compose_dir }}"
-      mode: '755'
     - path: "{{ opencode_home_dir }}"
       mode: '700'
       owner: "{{ docker_remap_user }}"
@@ -156,7 +114,7 @@
     - path: "{{ opencode_skills_source_dir }}"
       mode: '755'
 
-- name: Mount the server workspace view without symlink following
+- name: Mount the workspace without symlink following for server tools
   become: true
   ansible.posix.mount:
     path: "{{ opencode_workspace_server_dir }}"
@@ -164,7 +122,6 @@
     fstype: none
     opts: bind,nosymfollow
     state: mounted
-  when: not ansible_check_mode
 
 - name: Install skills source
   become: true
@@ -173,7 +130,7 @@
     dest: "{{ opencode_skills_source_dir }}"
     version: "{{ opencode_skills_version }}"
     update: true
-  register: _opencode_skills_source
+  register: _opencode_skills
 
 - name: Ensure the global instructions mountpoint exists
   become: true
@@ -186,116 +143,80 @@
     modification_time: preserve
     access_time: preserve
 
-- name: Deploy OpenCode
-  block:
-    - name: Add OpenCode configuration files
-      become: true
-      ansible.builtin.template:
-        src: "{{ item.src }}"
-        dest: "{{ item.dest }}"
-        mode: "{{ item.mode }}"
-      loop:
-        - src: opencode.json.j2
-          dest: "{{ opencode_managed_config_dir }}/opencode.json"
-          mode: '644'
-        - src: orchestrator-prompt.ts.j2
-          dest: "{{ opencode_managed_config_dir }}/plugins/orchestrator-prompt/index.ts"
-          mode: '644'
-        - src: github-git.Caddyfile.j2
-          dest: "{{ opencode_managed_config_dir }}/Caddyfile"
-          mode: '644'
-        - src: env.j2
-          dest: "{{ opencode_compose_dir }}/.env"
-          mode: '600'
-          no_log: true
-        - src: docker-compose.yml.j2
-          dest: "{{ opencode_compose_dir }}/docker-compose.yml"
-          mode: '640'
-      loop_control:
-        label: "{{ item.dest }}"
-      no_log: "{{ item.no_log | default(false) }}"
-
-    - name: Check service configuration
-      become: true
-      ansible.builtin.stat:
-        path: "{{ opencode_home_dir }}/.config/opencode/service.json"
-      register: _opencode_service_configuration
-
-    - name: Read service configuration
-      become: true
-      when: _opencode_service_configuration.stat.exists
-      ansible.builtin.slurp:
-        src: "{{ opencode_home_dir }}/.config/opencode/service.json"
-      register: _opencode_service_configuration_content
+- name: Render OpenCode configuration
+  become: true
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - src: opencode.json.j2
+      dest: "{{ opencode_managed_config_dir }}/opencode.json"
+      mode: '644'
+    - src: orchestrator-prompt.ts.j2
+      dest: "{{ opencode_managed_config_dir }}/plugins/orchestrator-prompt/index.ts"
+      mode: '644'
+    - src: github-git.Caddyfile.j2
+      dest: "{{ opencode_managed_config_dir }}/Caddyfile"
+      mode: '644'
+    - src: env.j2
+      dest: "{{ opencode_compose_dir }}/.env"
+      mode: '600'
       no_log: true
+    - src: docker-compose.yml.j2
+      dest: "{{ opencode_compose_dir }}/docker-compose.yml"
+      mode: '640'
+  loop_control:
+    label: "{{ item.dest }}"
+  no_log: "{{ item.no_log | default(false) }}"
 
-    - name: Pull OpenCode image
-      become: true
-      community.docker.docker_compose_v2_pull:
-        project_src: "{{ opencode_compose_dir }}"
-        policy: always
-      register: _opencode_image_pull
-      changed_when: false
-      retries: 20
-      delay: 30
-      until: _opencode_image_pull is success
+- name: Read service configuration
+  become: true
+  ansible.builtin.slurp:
+    src: "{{ opencode_home_dir }}/.config/opencode/service.json"
+  register: _opencode_service_file
+  failed_when: false
+  no_log: true
 
-    - name: Seed service configuration
-      become: true
-      community.docker.docker_compose_v2_run:
-        project_src: "{{ opencode_compose_dir }}"
-        service: opencode
-        argv:
-          - service
-          - set
-          - "{{ item.key }}"
-          - "{{ item.value }}"
-        cleanup: true
-        interactive: false
-      loop:
-        - key: hostname
-          value: 0.0.0.0
-        - key: port
-          value: "{{ opencode_port }}"
-      loop_control:
-        label: "{{ item.key }}"
-      when: >-
-        not _opencode_service_configuration.stat.exists
-        or ((_opencode_service_configuration_content.content | b64decode | from_json)[item.key] | default('')) | string
-        != item.value | string
-      register: _opencode_service_configuration_seed
-      changed_when: true
+- name: Pull OpenCode image
+  become: true
+  community.docker.docker_compose_v2_pull:
+    project_src: "{{ opencode_compose_dir }}"
+    policy: always
 
-    - name: Start OpenCode
-      become: true
-      community.docker.docker_compose_v2:
-        project_src: "{{ opencode_compose_dir }}"
-        state: "present"
-        pull: "missing"
-        recreate: "{{ 'always' if (_opencode_service_configuration_seed is changed or _opencode_skills_source is changed) else 'auto' }}"
-        remove_orphans: true
-        wait: true
-        wait_timeout: 120
-  rescue:
-    - name: Check whether the compose file exists after the failure
-      become: true
-      ansible.builtin.stat:
-        path: "{{ opencode_compose_dir }}/docker-compose.yml"
-      register: _opencode_rescue_compose
+- name: Seed service configuration
+  become: true
+  community.docker.docker_compose_v2_run:
+    project_src: "{{ opencode_compose_dir }}"
+    service: opencode
+    argv:
+      - service
+      - set
+      - "{{ item.key }}"
+      - "{{ item.value }}"
+    cleanup: true
+    interactive: false
+  loop:
+    - key: hostname
+      value: 0.0.0.0
+    - key: port
+      value: "{{ opencode_port }}"
+  loop_control:
+    label: "{{ item.key }}"
+  when: >-
+    _opencode_service_file.content is not defined
+    or (((_opencode_service_file.content | b64decode | from_json)[item.key] | default('')) | string
+    != item.value | string)
+  register: _opencode_service_configuration
+  changed_when: true
 
-    - name: Restart OpenCode after a failed deploy
-      become: true
-      community.docker.docker_compose_v2:
-        project_src: "{{ opencode_compose_dir }}"
-        state: "present"
-        pull: "missing"
-        wait: true
-        wait_timeout: 120
-      when: _opencode_rescue_compose.stat.exists
-      failed_when: false
-
-    - name: Report the failed deploy
-      ansible.builtin.fail:
-        msg: >-
-          The OpenCode deploy failed. OpenCode was restarted with the current
-          compose file where possible; re-run the play after fixing the error.
+- name: Start OpenCode
+  become: true
+  community.docker.docker_compose_v2:
+    project_src: "{{ opencode_compose_dir }}"
+    state: "present"
+    pull: "missing"
+    recreate: "{{ 'always' if (_opencode_service_configuration is changed or _opencode_skills is changed) else 'auto' }}"
+    remove_orphans: true
+    wait: true
+    wait_timeout: 120
