@@ -418,6 +418,11 @@
       "effect": "deny"
     },
     {
+      "action": "external_directory",
+      "resource": "/proc/*",
+      "effect": "deny"
+    },
+    {
       "action": "read",
       "resource": "*.env",
       "effect": "deny"
@@ -560,16 +565,6 @@
     {
       "action": "edit",
       "resource": "/etc/opencode/*",
-      "effect": "deny"
-    },
-    {
-      "action": "grep",
-      "resource": "*",
-      "effect": "deny"
-    },
-    {
-      "action": "glob",
-      "resource": "*",
       "effect": "deny"
     },
     {
@@ -1212,16 +1207,6 @@
     {
       "action": "tool.use",
       "resource": "edit:/proc/*",
-      "effect": "deny"
-    },
-    {
-      "action": "tool.use",
-      "resource": "grep:*",
-      "effect": "deny"
-    },
-    {
-      "action": "tool.use",
-      "resource": "glob:*",
       "effect": "deny"
     }
   ]
