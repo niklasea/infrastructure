@@ -11,9 +11,13 @@ opencode_data_image: "{{ opencode_compose_dir }}/data.img"
 opencode_data_size: 20G
 opencode_home_dir: "{{ opencode_data_dir }}/home"
 opencode_workspace_dir: "{{ opencode_data_dir }}/workspace"
+# Server file tools mount this no-symlink-follow view of the workspace; the
+# shell sandbox mounts the original view so repository symlinks still work.
+opencode_workspace_server_dir: "{{ opencode_data_dir }}/workspace-server"
 opencode_managed_config_dir: "{{ opencode_compose_dir }}/etc-opencode"
 opencode_container_home: /home/opencode
 opencode_container_workspace: /workspace
+opencode_container_sandbox_workspace: /workspace-sandbox
 
 # Host checkout of the skills repository. The checkout is mounted read-only
 # over the global skills, agents, and AGENTS.md paths, so updating it and
@@ -26,19 +30,18 @@ opencode_skills_source_dir: "{{ opencode_compose_dir }}/skills-src"
 # Override with a version or SHA tag from the custom registry to pin, but only
 # tags built from OpenCode >= 2.2.6 include the websearch.use policy.
 opencode_version: v2
-opencode_port: 49374
 # Docker publish address. 0.0.0.0 keeps the role independent of any overlay;
-# restrict access with opencode_allowed_network.
+# the firewall belongs to the host playbook.
 opencode_bind_address: 0.0.0.0
-# Source network allowed to reach OpenCode. The deployment supplies this.
-opencode_allowed_network: ""
 
 opencode_read_only: true
 opencode_memory_limit: "4G"
 
-# Environment variables exposed to the container, such as provider API keys.
-# Empty values are omitted.
+# Environment variables exposed to the OpenCode server container. Empty values
+# are omitted.
 opencode_api_keys: {}
+
+opencode_shell: /usr/local/bin/opencode-shell
 
 # Command Code is the metered provider for normal work. The prepaid DeepSeek
 # API is the last-resort fallback. The root `model` cannot retain a #variant, so

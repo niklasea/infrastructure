@@ -23,13 +23,16 @@ services:
     environment:
       HOME: "{{ opencode_container_home }}"
       GIT_TERMINAL_PROMPT: "0"
+      OPENCODE_SANDBOX_WORKSPACE: "{{ opencode_container_sandbox_workspace }}"
     env_file:
       - .env
     tmpfs:
       - /tmp:rw,noexec,nosuid,nodev,size=1g
+      - /run/opencode:rw,noexec,nosuid,nodev,size=1m
     volumes:
       - "{{ opencode_home_dir }}:{{ opencode_container_home }}"
-      - "{{ opencode_workspace_dir }}:{{ opencode_container_workspace }}"
+      - "{{ opencode_workspace_server_dir }}:{{ opencode_container_workspace }}"
+      - "{{ opencode_workspace_dir }}:{{ opencode_container_sandbox_workspace }}"
       - "{{ opencode_managed_config_dir }}:/etc/opencode:ro"
       - "{{ opencode_skills_source_dir }}:{{ opencode_container_home }}/.config/opencode/skills:ro"
       - "{{ opencode_skills_source_dir }}/agents:{{ opencode_container_home }}/.config/opencode/agents:ro"
@@ -40,8 +43,13 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
+      - seccomp=unconfined
     healthcheck:
-      test: ["CMD", "opencode", "api", "get", "/api/info"]
+      test:
+        - CMD-SHELL
+        - >-
+          opencode api get /api/info &&
+          python3 -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz')"
       interval: 30s
       timeout: 5s
       retries: 3

@@ -1,0 +1,43 @@
+#!/bin/sh
+set -eu
+sandbox_workspace="${OPENCODE_SANDBOX_WORKSPACE:-/workspace-sandbox}"
+cwd=$(pwd)
+case "$cwd" in
+  /workspace|/workspace/*) ;;
+  *) cwd=/workspace ;;
+esac
+exec bwrap \
+  --die-with-parent \
+  --unshare-user \
+  --unshare-pid \
+  --unshare-uts \
+  --unshare-ipc \
+  --new-session \
+  --cap-drop ALL \
+  --ro-bind /usr /usr \
+  --ro-bind-try /bin /bin \
+  --ro-bind-try /sbin /sbin \
+  --ro-bind-try /lib /lib \
+  --ro-bind-try /lib64 /lib64 \
+  --ro-bind /etc /etc \
+  --ro-bind-try /etc/resolv.conf /etc/resolv.conf \
+  --ro-bind-try /etc/hosts /etc/hosts \
+  --ro-bind-try /etc/hostname /etc/hostname \
+  --tmpfs /etc/opencode \
+  --dev /dev \
+  --proc /proc \
+  --tmpfs /tmp \
+  --tmpfs /home/opencode \
+  --dir /home/opencode/.config \
+  --dir /home/opencode/.config/opencode \
+  --ro-bind-try /home/opencode/.config/opencode/skills /home/opencode/.config/opencode/skills \
+  --bind "$sandbox_workspace" /workspace \
+  --ro-bind /run/opencode /run/opencode \
+  --clearenv \
+  --setenv PATH /usr/local/lib/opencode/sandbox-bin:/usr/local/bin:/usr/bin:/bin:/sbin:/usr/sbin \
+  --setenv HOME /home/opencode \
+  --setenv USER opencode \
+  --setenv TERM "${TERM:-xterm}" \
+  --setenv LANG "${LANG:-C.UTF-8}" \
+  --chdir "$cwd" \
+  -- /bin/sh "$@"

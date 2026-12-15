@@ -1,5 +1,6 @@
 {
   "$schema": "https://opencode.ai/config.json",
+  "shell": "{{ opencode_shell }}",
   "model": "{{ opencode_orchestrator_model }}",
   "small_model": "{{ opencode_implementer_model }}",
   "providers": {
@@ -402,6 +403,26 @@
       "effect": "allow"
     },
     {
+      "action": "external_directory",
+      "resource": "{{ opencode_container_home }}/.local/share/opencode/*",
+      "effect": "deny"
+    },
+    {
+      "action": "external_directory",
+      "resource": "{{ opencode_container_home }}/.config/opencode/*",
+      "effect": "deny"
+    },
+    {
+      "action": "external_directory",
+      "resource": "/etc/opencode/*",
+      "effect": "deny"
+    },
+    {
+      "action": "external_directory",
+      "resource": "/proc/*",
+      "effect": "deny"
+    },
+    {
       "action": "read",
       "resource": "*.env",
       "effect": "deny"
@@ -458,7 +479,22 @@
     },
     {
       "action": "read",
-      "resource": "/proc/*/environ",
+      "resource": "/proc/*",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "{{ opencode_container_home }}/.local/share/opencode/*",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "*/.local/share/opencode/*",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "/etc/opencode/*",
       "effect": "deny"
     },
     {
@@ -504,6 +540,31 @@
     {
       "action": "edit",
       "resource": "*/.config/opencode/*",
+      "effect": "deny"
+    },
+    {
+      "action": "edit",
+      "resource": "{{ opencode_container_home }}/.local/share/opencode/*",
+      "effect": "deny"
+    },
+    {
+      "action": "edit",
+      "resource": "*/.local/share/opencode/*",
+      "effect": "deny"
+    },
+    {
+      "action": "edit",
+      "resource": "/proc/*",
+      "effect": "deny"
+    },
+    {
+      "action": "edit",
+      "resource": "*service.json",
+      "effect": "deny"
+    },
+    {
+      "action": "edit",
+      "resource": "/etc/opencode/*",
       "effect": "deny"
     },
     {
@@ -1100,7 +1161,22 @@
     },
     {
       "action": "tool.use",
-      "resource": "read:/proc/*/environ",
+      "resource": "read:*/.local/share/opencode/*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "read:*/.config/opencode/*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "read:/etc/opencode/*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "read:/proc/*",
       "effect": "deny"
     },
     {
@@ -1116,6 +1192,41 @@
     {
       "action": "tool.use",
       "resource": "edit:*/.config/opencode/*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "edit:*/.local/share/opencode/*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "edit:/etc/opencode/*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "edit:/proc/*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "external_directory:{{ opencode_container_home }}/.local/share/opencode/*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "external_directory:{{ opencode_container_home }}/.config/opencode/*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "external_directory:/etc/opencode/*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "external_directory:/proc/*",
       "effect": "deny"
     }
   ]
