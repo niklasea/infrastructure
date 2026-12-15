@@ -1,0 +1,74 @@
+{% set cmd_key = opencode_provider_api_keys['CMD_API_KEY'] | default('') | string | trim %}
+{% set deepseek_key = opencode_provider_api_keys['DEEPSEEK_API_KEY'] | default('') | string | trim %}
+{
+	admin off
+	auto_https off
+}
+
+:8080 {
+	handle /healthz {
+		respond "ok" 200
+	}
+{% if cmd_key %}
+	@provider_cmd {
+		remote_ip {{ opencode_provider_proxy_client_ip }}
+		path /provider/v1/*
+	}
+	handle @provider_cmd {
+		reverse_proxy https://api.commandcode.ai {
+			header_up Host api.commandcode.ai
+			header_up Authorization "Bearer {$CMD_API_KEY}"
+			header_up -X-Api-Key
+			header_up -Proxy-Authorization
+		}
+	}
+{% endif %}
+{% if deepseek_key %}
+	@provider_deepseek {
+		remote_ip {{ opencode_provider_proxy_client_ip }}
+		path /deepseek/*
+	}
+	handle @provider_deepseek {
+		uri strip_prefix /deepseek
+		reverse_proxy https://api.deepseek.com {
+			header_up Host api.deepseek.com
+			header_up Authorization "Bearer {$DEEPSEEK_API_KEY}"
+			header_up -X-Api-Key
+			header_up -Proxy-Authorization
+		}
+	}
+{% endif %}
+	respond "not found" 404
+}
+
+https://github.com {
+	tls /etc/caddy/tls/server.crt /etc/caddy/tls/server.key
+	@provider_client {
+		remote_ip {{ opencode_provider_proxy_client_ip }}
+	}
+	handle @provider_client {
+		reverse_proxy https://github.com {
+			header_up Host github.com
+			header_up Authorization "{$GH_GIT_AUTHORIZATION}"
+			header_up -X-Api-Key
+			header_up -Proxy-Authorization
+		}
+	}
+	respond "not found" 404
+}
+
+https://api.github.com {
+	tls /etc/caddy/tls/server.crt /etc/caddy/tls/server.key
+	@provider_client {
+		remote_ip {{ opencode_provider_proxy_client_ip }}
+	}
+	handle @provider_client {
+		reverse_proxy https://api.github.com {
+			header_up Host api.github.com
+			header_up Authorization "token {$GH_TOKEN}"
+			header_up -X-Api-Key
+			header_up -Proxy-Authorization
+		}
+	}
+	respond "not found" 404
+}

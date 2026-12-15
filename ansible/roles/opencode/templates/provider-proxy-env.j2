@@ -1,0 +1,13 @@
+{% set cmd_key = opencode_provider_api_keys['CMD_API_KEY'] | default('') | string | trim %}
+{% set deepseek_key = opencode_provider_api_keys['DEEPSEEK_API_KEY'] | default('') | string | trim %}
+{% set github_token = opencode_provider_api_keys['GH_TOKEN'] | default('') | string | trim %}
+{% if cmd_key %}
+CMD_API_KEY={{ cmd_key }}
+{% endif %}
+{% if deepseek_key %}
+DEEPSEEK_API_KEY={{ deepseek_key }}
+{% endif %}
+{% if github_token %}
+GH_TOKEN={{ github_token }}
+GH_GIT_AUTHORIZATION=Basic {{ ('x-access-token:' ~ github_token) | b64encode | trim }}
+{% endif %}

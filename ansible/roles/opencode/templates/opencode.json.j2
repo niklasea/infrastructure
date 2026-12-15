@@ -8,7 +8,7 @@
       "env": ["CMD_API_KEY"],
       "package": "@opencode/ai/providers/openai-compatible",
       "settings": {
-        "baseURL": "https://api.commandcode.ai/provider/v1"
+        "baseURL": "http://provider-proxy:8080/provider/v1"
       },
       "models": {
         "minimax-m4": {
@@ -211,7 +211,7 @@
       "env": ["CMD_API_KEY"],
       "package": "@opencode/ai/providers/anthropic-compatible",
       "settings": {
-        "baseURL": "https://api.commandcode.ai/provider/v1"
+        "baseURL": "http://provider-proxy:8080/provider/v1"
       },
 {% if opencode_zdr | bool %}
       "headers": {
@@ -247,6 +247,11 @@
             }
           }
         }
+      }
+    },
+    "deepseek": {
+      "settings": {
+        "baseURL": "http://provider-proxy:8080/deepseek"
       }
     }
   },

@@ -36,9 +36,22 @@ opencode_allowed_network: ""
 opencode_read_only: true
 opencode_memory_limit: "4G"
 
-# Environment variables exposed to the container, such as provider API keys.
-# Empty values are omitted.
+# Environment variables exposed to the OpenCode container. Empty values are
+# omitted. Provider API keys are kept in the sidecar instead.
 opencode_api_keys: {}
+
+# Secrets used by the provider proxy. Empty values are omitted from its env.
+opencode_provider_api_keys: {}
+opencode_provider_proxy_image: "caddy:2.11.9@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7"
+# The GitHub host overrides need a fixed proxy address on the compose network.
+opencode_provider_proxy_subnet: 172.30.250.0/24
+opencode_provider_proxy_ip: 172.30.250.2
+opencode_provider_proxy_client_ip: 172.30.250.3
+opencode_provider_proxy_ca_dir: "{{ opencode_compose_dir }}/provider-proxy-ca"
+opencode_provider_proxy_tls_dir: "{{ opencode_compose_dir }}/provider-proxy-tls"
+opencode_provider_proxy_config_dir: "{{ opencode_compose_dir }}/provider-proxy-config"
+opencode_provider_proxy_caddyfile: "{{ opencode_provider_proxy_config_dir }}/Caddyfile"
+opencode_provider_proxy_dummy_token: opencode-provider-proxy
 
 # Command Code is the metered provider for normal work. The prepaid DeepSeek
 # API is the last-resort fallback. The root `model` cannot retain a #variant, so

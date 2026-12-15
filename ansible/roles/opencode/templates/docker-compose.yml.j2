@@ -13,6 +13,8 @@ services:
     # host gateway, where Caddy serves it.
     extra_hosts:
       - "homeassistant.{{ local_domain }}:host-gateway"
+      - "github.com:{{ opencode_provider_proxy_ip }}"
+      - "api.github.com:{{ opencode_provider_proxy_ip }}"
     init: true
     read_only: {{ opencode_read_only | bool | lower }}
     stop_grace_period: 30s
@@ -23,8 +25,19 @@ services:
     environment:
       HOME: "{{ opencode_container_home }}"
       GIT_TERMINAL_PROMPT: "0"
+      CMD_API_KEY: "{{ opencode_provider_proxy_dummy_token }}"
+      DEEPSEEK_API_KEY: "{{ opencode_provider_proxy_dummy_token }}"
+      GH_TOKEN: "{{ opencode_provider_proxy_dummy_token }}"
+      GIT_SSL_CAINFO: /etc/opencode/github-ca-bundle.crt
+      SSL_CERT_FILE: /etc/opencode/github-ca-bundle.crt
+      CURL_CA_BUNDLE: /etc/opencode/github-ca-bundle.crt
+      REQUESTS_CA_BUNDLE: /etc/opencode/github-ca-bundle.crt
+      NODE_EXTRA_CA_CERTS: /etc/opencode/github-ca-bundle.crt
     env_file:
       - .env
+    depends_on:
+      provider-proxy:
+        condition: service_healthy
     tmpfs:
       - /tmp:rw,noexec,nosuid,nodev,size=1g
     volumes:
@@ -34,6 +47,9 @@ services:
       - "{{ opencode_skills_source_dir }}:{{ opencode_container_home }}/.config/opencode/skills:ro"
       - "{{ opencode_skills_source_dir }}/agents:{{ opencode_container_home }}/.config/opencode/agents:ro"
       - "{{ opencode_skills_source_dir }}/global/AGENTS.md:{{ opencode_container_home }}/.config/opencode/AGENTS.md:ro"
+    networks:
+      opencode:
+        ipv4_address: "{{ opencode_provider_proxy_client_ip }}"
     ports:
       - "{{ opencode_bind_address }}:{{ opencode_port }}:{{ opencode_port }}"
     cap_drop:
@@ -46,3 +62,51 @@ services:
       timeout: 5s
       retries: 3
       start_period: 30s
+
+  provider-proxy:
+    image: "{{ opencode_provider_proxy_image }}"
+    container_name: opencode-provider-proxy
+    restart: unless-stopped
+    command:
+      - caddy
+      - run
+      - --config
+      - /etc/caddy-config/Caddyfile
+      - --adapter
+      - caddyfile
+    init: true
+    read_only: true
+    stop_grace_period: 30s
+    pids_limit: 256
+    mem_limit: 256M
+    memswap_limit: 256M
+    env_file:
+      - provider-proxy.env
+    tmpfs:
+      - /config:rw,noexec,nosuid,nodev,size=1m
+      - /data:rw,noexec,nosuid,nodev,size=1m
+      - /tmp:rw,noexec,nosuid,nodev,size=1m
+    volumes:
+      - "{{ opencode_provider_proxy_config_dir }}:/etc/caddy-config:ro"
+      - "{{ opencode_provider_proxy_tls_dir }}:/etc/caddy/tls:ro"
+    networks:
+      opencode:
+        ipv4_address: "{{ opencode_provider_proxy_ip }}"
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+networks:
+  opencode:
+    ipam:
+      config:
+        - subnet: "{{ opencode_provider_proxy_subnet }}"
