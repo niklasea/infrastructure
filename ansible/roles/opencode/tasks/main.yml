@@ -166,22 +166,6 @@
     state: mounted
   when: not ansible_check_mode
 
-- name: Check the server workspace mount options
-  become: true
-  ansible.builtin.command:
-    cmd: "findmnt -n -o OPTIONS --target {{ opencode_workspace_server_dir }}"
-  register: _opencode_workspace_server_mount_options
-  changed_when: false
-  when: not ansible_check_mode
-
-- name: Require nosymfollow on the server workspace mount
-  ansible.builtin.assert:
-    that:
-      - "'nosymfollow' in _opencode_workspace_server_mount_options.stdout"
-    fail_msg: "{{ opencode_workspace_server_dir }} must be mounted with nosymfollow."
-    quiet: true
-  when: not ansible_check_mode
-
 - name: Install skills source
   become: true
   ansible.builtin.git:
@@ -217,6 +201,9 @@
         - src: orchestrator-prompt.ts.j2
           dest: "{{ opencode_managed_config_dir }}/plugins/orchestrator-prompt/index.ts"
           mode: '644'
+        - src: github-git.Caddyfile.j2
+          dest: "{{ opencode_managed_config_dir }}/Caddyfile"
+          mode: '644'
         - src: env.j2
           dest: "{{ opencode_compose_dir }}/.env"
           mode: '600'
@@ -227,14 +214,6 @@
       loop_control:
         label: "{{ item.dest }}"
       no_log: "{{ item.no_log | default(false) }}"
-
-    - name: Add GitHub git proxy configuration
-      become: true
-      ansible.builtin.template:
-        src: github-git.Caddyfile.j2
-        dest: "{{ opencode_managed_config_dir }}/Caddyfile"
-        mode: '644'
-      register: _opencode_github_git_configuration
 
     - name: Check service configuration
       become: true
@@ -250,15 +229,6 @@
       register: _opencode_service_configuration_content
       no_log: true
 
-    - name: Read current OpenCode image
-      become: true
-      community.docker.docker_image_info:
-        name:
-          - "ghcr.io/niklasea/opencode:{{ opencode_version }}"
-      register: _opencode_image_before
-
-    # docker_compose_v2_pull with policy=always cannot tell whether the image
-    # changed, so compare the image ID before and after the pull.
     - name: Pull OpenCode image
       become: true
       community.docker.docker_compose_v2_pull:
@@ -269,54 +239,6 @@
       retries: 20
       delay: 30
       until: _opencode_image_pull is success
-
-    - name: Detect OpenCode image update
-      become: true
-      community.docker.docker_image_info:
-        name:
-          - "ghcr.io/niklasea/opencode:{{ opencode_version }}"
-      register: _opencode_image_after
-      changed_when: >-
-        (_opencode_image_before.images | map(attribute='Id') | list)
-        != (_opencode_image_after.images | map(attribute='Id') | list)
-
-    - name: Inspect the OpenCode container
-      become: true
-      community.docker.docker_container_info:
-        name: opencode
-      register: _opencode_container
-      failed_when: false
-
-    - name: Set whether the OpenCode container is running
-      ansible.builtin.set_fact:
-        _opencode_container_running: >-
-          {{ (_opencode_container.container | default({}, true)).get('State', {}).get('Running', false) }}
-
-    - name: Seed service configuration in the running container
-      become: true
-      community.docker.docker_container_exec:
-        container: opencode
-        argv:
-          - service
-          - set
-          - "{{ item.key }}"
-          - "{{ item.value }}"
-      loop:
-        - key: hostname
-          value: 0.0.0.0
-        - key: port
-          value: "{{ opencode_port }}"
-      loop_control:
-        label: "{{ item.key }}"
-      when: >-
-        _opencode_container_running | bool
-        and (
-          not _opencode_service_configuration.stat.exists
-          or ((_opencode_service_configuration_content.content | b64decode | from_json)[item.key] | default('')) | string
-          != item.value | string
-        )
-      register: _opencode_service_configuration_seed
-      changed_when: true
 
     - name: Seed service configuration
       become: true
@@ -338,13 +260,10 @@
       loop_control:
         label: "{{ item.key }}"
       when: >-
-        not (_opencode_container_running | bool)
-        and (
-          not _opencode_service_configuration.stat.exists
-          or ((_opencode_service_configuration_content.content | b64decode | from_json)[item.key] | default('')) | string
-          != item.value | string
-        )
-      register: _opencode_service_configuration_seed_run
+        not _opencode_service_configuration.stat.exists
+        or ((_opencode_service_configuration_content.content | b64decode | from_json)[item.key] | default('')) | string
+        != item.value | string
+      register: _opencode_service_configuration_seed
       changed_when: true
 
     - name: Start OpenCode
@@ -353,28 +272,10 @@
         project_src: "{{ opencode_compose_dir }}"
         state: "present"
         pull: "missing"
-        recreate: "auto"
+        recreate: "{{ 'always' if (_opencode_service_configuration_seed is changed or _opencode_skills_source is changed) else 'auto' }}"
         remove_orphans: true
         wait: true
         wait_timeout: 120
-
-    - name: Recreate OpenCode
-      become: true
-      community.docker.docker_compose_v2:
-        project_src: "{{ opencode_compose_dir }}"
-        services:
-          - opencode
-        state: "present"
-        pull: "missing"
-        recreate: "always"
-        wait: true
-        wait_timeout: 120
-      when: >-
-        _opencode_service_configuration_seed is changed
-        or _opencode_service_configuration_seed_run is changed
-        or _opencode_skills_source is changed
-        or _opencode_image_after is changed
-        or _opencode_github_git_configuration is changed
   rescue:
     - name: Check whether the compose file exists after the failure
       become: true

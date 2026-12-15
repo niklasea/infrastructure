@@ -2,6 +2,6 @@
 set -eu
 export XDG_DATA_HOME=/tmp/caddy-data
 export XDG_CONFIG_HOME=/tmp/caddy-config
-caddy run --config /etc/opencode/Caddyfile --adapter caddyfile &
+caddy run --watch --config /etc/opencode/Caddyfile --adapter caddyfile &
 python3 /usr/local/lib/opencode/github-gh.py serve &
 exec opencode "$@"
