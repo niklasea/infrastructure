@@ -32,6 +32,8 @@
         firewall_rules:
           - { chain: INPUT, rule: ACCEPT, port: 443, proto: tcp, comment: HTTPS }
           - { chain: INPUT, rule: ACCEPT, port: 80, proto: tcp, comment: HTTP }
+          - { chain: DOCKER-USER, rule: RETURN, src: "{{ opencode_allowed_network }}", port: 49374, proto: tcp, comment: OpenCode from the allowed network }
+          - { chain: DOCKER-USER, rule: DROP, port: 49374, proto: tcp, comment: OpenCode from outside the allowed network }
         firewall_rules_ipv6:
           - { chain: INPUT, rule: ACCEPT, port: 443, proto: tcp, comment: HTTPS }
           - { chain: INPUT, rule: ACCEPT, port: 80, proto: tcp, comment: HTTP }

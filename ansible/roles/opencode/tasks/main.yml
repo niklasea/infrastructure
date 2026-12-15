@@ -4,8 +4,7 @@
     that:
       - opencode_github_token | length > 0
       - opencode_api_keys is mapping
-      - opencode_allowed_network | length > 0
-    fail_msg: Set the OpenCode GitHub token, API key mapping, and allowed network before deploying.
+    fail_msg: Set the OpenCode GitHub token and API key mapping before deploying.
     quiet: true
 
 - name: Ensure Docker is running
@@ -13,23 +12,6 @@
   ansible.builtin.systemd:
     name: docker
     state: started
-
-- name: Configure firewall
-  ansible.builtin.import_role:
-    name: firewall
-  vars:
-    firewall_rules:
-      - chain: DOCKER-USER
-        rule: RETURN
-        src: "{{ opencode_allowed_network }}"
-        port: "{{ opencode_port }}"
-        proto: tcp
-        comment: OpenCode from the allowed network
-      - chain: DOCKER-USER
-        rule: DROP
-        port: "{{ opencode_port }}"
-        proto: tcp
-        comment: OpenCode from outside the allowed network
 
 - name: Create the OpenCode compose directory
   become: true
