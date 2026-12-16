@@ -382,6 +382,11 @@
           "action": "external_directory",
           "resource": "*",
           "effect": "ask"
+        },
+        {
+          "action": "external_directory",
+          "resource": "{{ opencode_container_home }}/.config/opencode/skills/*",
+          "effect": "allow"
         }
       ]
     },
@@ -420,6 +425,11 @@
       "action": "external_directory",
       "resource": "{{ opencode_container_home }}/.config/opencode/*",
       "effect": "deny"
+    },
+    {
+      "action": "external_directory",
+      "resource": "{{ opencode_container_home }}/.config/opencode/skills/*",
+      "effect": "allow"
     },
     {
       "action": "external_directory",
@@ -1227,6 +1237,11 @@
       "action": "tool.use",
       "resource": "external_directory:{{ opencode_container_home }}/.config/opencode/*",
       "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "external_directory:{{ opencode_container_home }}/.config/opencode/skills/*",
+      "effect": "allow"
     },
     {
       "action": "tool.use",
