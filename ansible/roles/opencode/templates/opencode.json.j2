@@ -284,10 +284,10 @@
             "fallback_models": {{ opencode_implementer_fallback_models | to_json }}
           },
           "review-lane": {
-            "fallback_models": {{ opencode_implementer_fallback_models | to_json }}
+            "fallback_models": {{ opencode_orchestrator_fallback_models | to_json }}
           },
           "review-refuter": {
-            "fallback_models": {{ opencode_orchestrator_fallback_models | to_json }}
+            "fallback_models": {{ opencode_implementer_fallback_models | to_json }}
           },
           "review-fixer": {
             "fallback_models": {{ opencode_implementer_fallback_models | to_json }}
@@ -384,6 +384,15 @@
           "effect": "ask"
         }
       ]
+    },
+    "review-lane": {
+      "model": "{{ opencode_review_lane_model }}#{{ opencode_review_lane_effort }}"
+    },
+    "review-refuter": {
+      "model": "{{ opencode_review_refuter_model }}#{{ opencode_review_refuter_effort }}"
+    },
+    "review-fixer": {
+      "model": "{{ opencode_review_fixer_model }}#{{ opencode_review_fixer_effort }}"
     }
   },
   "permissions": [

@@ -52,6 +52,14 @@ opencode_orchestrator_effort: high
 opencode_implementer_model: command-code/deepseek-v4.1-flash
 opencode_implementer_effort: high
 opencode_explore_effort: low
+# The lane finds the defects, so it runs on a different model family than the
+# implementer that wrote the code.
+opencode_review_lane_model: command-code/muse-ember-1-1
+opencode_review_lane_effort: high
+opencode_review_refuter_model: "{{ opencode_implementer_model }}"
+opencode_review_refuter_effort: "{{ opencode_implementer_effort }}"
+opencode_review_fixer_model: "{{ opencode_implementer_model }}"
+opencode_review_fixer_effort: "{{ opencode_implementer_effort }}"
 opencode_orchestrator_fallback_models:
   - command-code/qwen4-max#high
   - deepseek/deepseek-flash
