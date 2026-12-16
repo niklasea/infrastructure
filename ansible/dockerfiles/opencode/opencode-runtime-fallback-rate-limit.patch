@@ -1,0 +1,28 @@
+--- a/dist/chunk-0wvy6bk9.js
++++ b/dist/chunk-0wvy6bk9.js
+@@ -3,7 +3,7 @@
+ var PLUGIN_NAME = "opencode-fallback";
+ var DEFAULT_CONFIG = {
+   enabled: true,
+-  retry_on_errors: [401, 402, 429, 500, 502, 503, 504],
++  retry_on_errors: [401, 402, 500, 502, 503, 504],
+   retryable_error_patterns: [],
+   max_fallback_attempts: 10,
+   cooldown_seconds: 60,
+@@ -13,8 +13,6 @@
+   foreground_task_fallback: true
+ };
+ var RETRYABLE_ERROR_PATTERNS = [
+-  /rate.?limit/i,
+-  /too.?many.?requests/i,
+   /quota.?exceeded/i,
+   /quota.?protection/i,
+   /key.?limit.?exceeded/i,
+@@ -25,7 +23,6 @@
+   /try.?again/i,
+   /credit.*balance.*too.*low/i,
+   /insufficient.?(?:credits?|funds?|balance)/i,
+-  /(?:^|\s)429(?:\s|$)/,
+   /(?:^|\s)503(?:\s|$)/,
+   /(?:^|\s)529(?:\s|$)/
+ ];
