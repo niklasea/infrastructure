@@ -1,2 +1,7 @@
 #!/bin/sh
+# Push commands need the system insteadOf rewrite back so gh pushes go through
+# the local GitHub proxy and a configured push URL is not pushed to twice.
+if [ "${1:-}" = "push" ]; then
+  unset GIT_CONFIG_NOSYSTEM GIT_CONFIG_COUNT
+fi
 exec env -u GH_TOKEN -u GH_GIT_AUTHORIZATION /usr/bin/git "$@"

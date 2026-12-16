@@ -60,6 +60,111 @@ def resolve_cwd(cwd):
     return real
 
 
+def git_output(cwd, *args):
+    try:
+        result = subprocess.run(
+            ["git", "-C", cwd, *args],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+    except Exception:
+        return ""
+    return result.stdout if result.returncode == 0 else ""
+
+
+def github_proxy_base():
+    try:
+        result = subprocess.run(
+            ["git", "config", "--system", "--get-regexp", r"^url\..*\.insteadof$"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+    except Exception:
+        return None
+    for line in result.stdout.splitlines():
+        key, _, value = line.partition(" ")
+        if (
+            value in ("https://github.com/", "git@github.com:")
+            and key.startswith("url.")
+            and key.endswith(".insteadof")
+        ):
+            return key[len("url.") : -len(".insteadof")]
+    return None
+
+
+GITHUB_PREFIXES = (
+    "https://github.com/",
+    "http://github.com/",
+    "ssh://git@github.com/",
+    "git@github.com:",
+)
+
+
+def github_owner_repo(url, base):
+    for prefix in (base, *GITHUB_PREFIXES):
+        if not prefix or not url.startswith(prefix):
+            continue
+        path = url[len(prefix) :]
+        if path.endswith(".git"):
+            path = path[: -len(".git")]
+        parts = path.strip("/").split("/")
+        if len(parts) == 2 and all(parts):
+            return f"{parts[0]}/{parts[1]}"
+        return None
+    return None
+
+
+def remote_urls(cwd):
+    remotes = {}
+    for field in ("url", "pushurl"):
+        pattern = r"^remote\..*\." + field + "$"
+        listing = git_output(cwd, "config", "--local", "--get-regexp", pattern)
+        for line in listing.splitlines():
+            key, _, url = line.partition(" ")
+            name = key[len("remote.") : -len(f".{field}")]
+            remotes.setdefault(name, {}).setdefault(field, url)
+    return remotes
+
+
+# gh resolves the repository from `git remote -v`, which reports the URL after
+# the insteadOf rewrite, so it sees the local proxy instead of github.com. Its
+# git therefore runs without the system config, which leaves the stored URL
+# visible, and gets a proxy push URL for remotes that have none. A push URL the
+# repository configured itself is left alone unless it also points at GitHub.
+# The gh git wrapper restores the system rewrite for push commands.
+def github_remote_config(cwd):
+    base = github_proxy_base()
+    config = {}
+    if not base:
+        return False, config
+    has_github_remote = False
+    for name, urls in remote_urls(cwd).items():
+        owner_repo = github_owner_repo(urls.get("url", ""), base)
+        if not owner_repo:
+            continue
+        has_github_remote = True
+        push_url = urls.get("pushurl")
+        if push_url is None:
+            config[f"remote.{name}.pushurl"] = f"{base}{owner_repo}.git"
+            continue
+        push_owner_repo = github_owner_repo(push_url, base)
+        if push_owner_repo:
+            config[f"remote.{name}.pushurl"] = f"{base}{push_owner_repo}.git"
+    return has_github_remote, config
+
+
+def github_push_urls(cwd):
+    """Return push URL config overrides for GitHub remotes in cwd."""
+    _, config = github_remote_config(cwd)
+    return config
+
+
 def run_gh(request):
     argv = request.get("argv")
     if not isinstance(argv, list) or not all(isinstance(arg, str) for arg in argv):
@@ -139,6 +244,14 @@ def run_gh(request):
         "BROWSER": "true",
         "GIT_TERMINAL_PROMPT": "0",
     }
+    has_github_remote, push_urls = github_remote_config(cwd)
+    for index, (key, value) in enumerate(push_urls.items()):
+        environment[f"GIT_CONFIG_KEY_{index}"] = key
+        environment[f"GIT_CONFIG_VALUE_{index}"] = value
+    if push_urls:
+        environment["GIT_CONFIG_COUNT"] = str(len(push_urls))
+    if has_github_remote:
+        environment["GIT_CONFIG_NOSYSTEM"] = "1"
     try:
         process = subprocess.run(
             command,
