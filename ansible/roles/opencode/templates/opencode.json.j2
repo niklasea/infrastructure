@@ -266,10 +266,10 @@
         "notify_on_fallback": true,
         "agents": {
           "build": {
-            "fallback_models": {{ opencode_orchestrator_fallback_models | to_json }}
+            "fallback_models": {{ opencode_implementer_fallback_models | to_json }}
           },
           "plan": {
-            "fallback_models": {{ opencode_orchestrator_fallback_models | to_json }}
+            "fallback_models": {{ opencode_implementer_fallback_models | to_json }}
           },
           "orchestrator": {
             "fallback_models": {{ opencode_orchestrator_fallback_models | to_json }}
@@ -336,7 +336,7 @@
   },
   "agents": {
     "build": {
-      "model": "{{ opencode_orchestrator_model }}#{{ opencode_orchestrator_effort }}",
+      "model": "{{ opencode_implementer_model }}#{{ opencode_implementer_effort }}",
       "steps": 500
     },
     "orchestrator": {
@@ -345,7 +345,7 @@
       "steps": 500
     },
     "plan": {
-      "model": "{{ opencode_orchestrator_model }}#{{ opencode_orchestrator_effort }}",
+      "model": "{{ opencode_implementer_model }}#{{ opencode_implementer_effort }}",
       "steps": 400,
       "permissions": [
         {
@@ -394,10 +394,10 @@
       "model": "{{ opencode_review_lane_model }}#{{ opencode_review_lane_effort }}"
     },
     "review-refuter": {
-      "model": "{{ opencode_review_refuter_model }}#{{ opencode_review_refuter_effort }}"
+      "model": "{{ opencode_implementer_model }}#{{ opencode_implementer_effort }}"
     },
     "review-fixer": {
-      "model": "{{ opencode_review_fixer_model }}#{{ opencode_review_fixer_effort }}"
+      "model": "{{ opencode_implementer_model }}#{{ opencode_implementer_effort }}"
     }
   },
   "permissions": [
