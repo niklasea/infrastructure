@@ -85,6 +85,14 @@
       mode: '700'
       owner: "{{ docker_remap_user }}"
       group: "{{ docker_remap_user }}"
+    - path: "{{ opencode_handoff_dir }}"
+      mode: '700'
+      owner: "{{ docker_remap_user }}"
+      group: "{{ docker_remap_user }}"
+    - path: "{{ opencode_handoff_server_dir }}"
+      mode: '700'
+      owner: "{{ docker_remap_user }}"
+      group: "{{ docker_remap_user }}"
     - path: "{{ opencode_home_dir }}/.config/opencode"
       mode: '700'
       owner: "{{ docker_remap_user }}"
@@ -101,6 +109,15 @@
   ansible.posix.mount:
     path: "{{ opencode_workspace_server_dir }}"
     src: "{{ opencode_workspace_dir }}"
+    fstype: none
+    opts: bind,nosymfollow
+    state: mounted
+
+- name: Mount the handoff directory without symlink following for server tools
+  become: true
+  ansible.posix.mount:
+    path: "{{ opencode_handoff_server_dir }}"
+    src: "{{ opencode_handoff_dir }}"
     fstype: none
     opts: bind,nosymfollow
     state: mounted

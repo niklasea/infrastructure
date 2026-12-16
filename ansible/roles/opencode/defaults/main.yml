@@ -80,3 +80,9 @@ opencode_compaction_keep_tokens: 10000
 opencode_compaction_buffer: "15%"
 
 opencode_disable_claude_code: true
+
+# Server file tools read the shared handoff directory through a
+# no-symlink-follow view so a symlink created by the sandbox cannot lead them
+# out of it to protected files.
+opencode_handoff_dir: "{{ opencode_data_dir }}/handoff"
+opencode_handoff_server_dir: "{{ opencode_data_dir }}/handoff-server"

@@ -1,8 +1,5 @@
 #!/bin/sh
 set -eu
-# The shell sandbox gets a private /tmp; this directory is shared with the
-# server so sandboxed commands can hand files to the file tools.
-mkdir -p /tmp/opencode
 # Exported XDG paths leak into OpenCode, hiding service.json and binding loopback.
 XDG_DATA_HOME=/tmp/caddy-data \
 XDG_CONFIG_HOME=/tmp/caddy-config \
