@@ -146,6 +146,15 @@
     modification_time: preserve
     access_time: preserve
 
+- name: Render the git configuration
+  become: true
+  ansible.builtin.template:
+    src: gitconfig.j2
+    dest: "{{ opencode_home_dir }}/.gitconfig"
+    owner: "{{ docker_remap_user }}"
+    group: "{{ docker_remap_user }}"
+    mode: '644'
+
 - name: Render OpenCode configuration
   become: true
   ansible.builtin.template:
