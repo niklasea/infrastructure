@@ -11,6 +11,7 @@ esac
 # The server file tools see a separately synced export of regular files only.
 # Without the mount the sandbox keeps its private /tmp, so files written there
 # are not visible to the server and nothing is exposed.
+# The sandbox home is empty, so bind in the owner's git identity file for agent commits; --ro-bind-try allows a missing file.
 exec bwrap \
   --die-with-parent \
   --unshare-user \
@@ -34,6 +35,7 @@ exec bwrap \
   --tmpfs /tmp \
   --bind-try /home/opencode/handoff /tmp/opencode \
   --tmpfs /home/opencode \
+  --ro-bind-try /home/opencode/.gitconfig /home/opencode/.gitconfig \
   --dir /home/opencode/.config \
   --dir /home/opencode/.config/opencode \
   --ro-bind-try /home/opencode/.config/opencode/skills /home/opencode/.config/opencode/skills \
