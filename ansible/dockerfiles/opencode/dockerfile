@@ -1,16 +1,29 @@
 # Pin the upstream V2 base; upstream :latest still points at v1.
 ARG OPENCODE_BASE_VERSION=2.4.1
 FROM caddy:2.11.9@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7 AS caddy
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS fallback-plugin
+
+COPY opencode-runtime-fallback-rate-limit.patch /tmp/opencode-runtime-fallback-rate-limit.patch
+
+# The fallback plugin treats rate limits as a reason to switch models; the patch
+# removes its rate-limit triggers so the host retries the same model. Re-check
+# the patch on every plugin upgrade: patch fails the build when it stops matching.
+# hadolint ignore=DL3018
+RUN apk add --no-cache patch \
+  && npm install --omit=dev --ignore-scripts --legacy-peer-deps --prefix /fallback-plugin opencode-runtime-fallback@0.3.1 \
+  && patch --batch -p1 -d /fallback-plugin/node_modules/opencode-runtime-fallback -i /tmp/opencode-runtime-fallback-rate-limit.patch \
+  && rm /tmp/opencode-runtime-fallback-rate-limit.patch
+
 FROM ghcr.io/anomalyco/opencode:${OPENCODE_BASE_VERSION}
 
-ARG APK_PACKAGES="git bubblewrap ca-certificates github-cli nodejs npm patch python3 py3-pip"
+ARG APK_PACKAGES="git bubblewrap ca-certificates github-cli python3 py3-pip"
 
 COPY --from=caddy /usr/bin/caddy /usr/local/bin/caddy
+COPY --from=fallback-plugin /fallback-plugin /usr/local/lib/opencode/fallback-plugin
 COPY --chmod=755 opencode-entrypoint /usr/local/bin/opencode-entrypoint
 COPY --chmod=755 opencode-shell /usr/local/bin/opencode-shell
 COPY --chmod=755 github-gh.py /usr/local/lib/opencode/github-gh.py
 COPY --chmod=755 gh-sandbox-git /usr/local/lib/opencode/gh-sandbox-git
-COPY --chmod=644 opencode-runtime-fallback-rate-limit.patch /usr/local/lib/opencode/opencode-runtime-fallback-rate-limit.patch
 
 # hadolint ignore=DL3018
 RUN apk add --no-cache ${APK_PACKAGES} \
@@ -21,13 +34,6 @@ RUN apk add --no-cache ${APK_PACKAGES} \
   && git config --system user.email "opencode@localhost" \
   && git config --system url."http://127.0.0.1:8080/github/".insteadOf "https://github.com/" \
   && git config --system --add url."http://127.0.0.1:8080/github/".insteadOf "git@github.com:"
-
-# The fallback plugin treats rate limits as a reason to switch models; the patch
-# removes its rate-limit triggers so the host retries the same model. Re-check
-# the patch on every plugin upgrade: patch fails the build when it stops matching.
-RUN npm install --omit=dev --ignore-scripts --prefix /usr/local/lib/opencode/fallback-plugin opencode-runtime-fallback@0.3.1 \
-  && patch --batch -p1 -d /usr/local/lib/opencode/fallback-plugin/node_modules/opencode-runtime-fallback -i /usr/local/lib/opencode/opencode-runtime-fallback-rate-limit.patch \
-  && rm /usr/local/lib/opencode/opencode-runtime-fallback-rate-limit.patch
 
 USER root
 
