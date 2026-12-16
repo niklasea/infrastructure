@@ -1,7 +1,36 @@
 #!/bin/sh
+subcommand=
+skip_next=0
+end_options=0
+for arg in "$@"; do
+  if [ "$skip_next" = 1 ]; then
+    skip_next=0
+    continue
+  fi
+  if [ "$end_options" = 1 ]; then
+    subcommand=$arg
+    break
+  fi
+  case "$arg" in
+    --)
+      end_options=1
+      ;;
+    -C|-c|--git-dir|--work-tree|--namespace|--exec-path|--config-env)
+      skip_next=1
+      ;;
+    -C*|-c*|--git-dir=*|--work-tree=*|--namespace=*|--exec-path=*|--config-env=*)
+      ;;
+    -*)
+      ;;
+    *)
+      subcommand=$arg
+      break
+      ;;
+  esac
+done
 # Push commands need the system insteadOf rewrite back so gh pushes go through
 # the local GitHub proxy and a configured push URL is not pushed to twice.
-if [ "${1:-}" = "push" ]; then
+if [ "$subcommand" = push ]; then
   unset GIT_CONFIG_NOSYSTEM GIT_CONFIG_COUNT
 fi
 exec env -u GH_TOKEN -u GH_GIT_AUTHORIZATION /usr/bin/git "$@"
