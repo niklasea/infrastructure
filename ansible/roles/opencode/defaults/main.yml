@@ -70,7 +70,7 @@ opencode_fallback_plugin: opencode-runtime-fallback@0.3.1
 # Request zero data retention on M4, Qwen, GLM and Claude. DeepSeek stays
 # non-ZDR so ZDR metering does not replace its boosted allowance with the default one.
 opencode_zdr: true
-opencode_default_agent: orchestrator
+opencode_default_agent: plan
 # OpenCode's Parallel provider uses keyless mode when no key is configured.
 opencode_websearch_provider: parallel
 
