@@ -46,7 +46,7 @@ exec bwrap \
   --setenv PATH /usr/local/lib/opencode/sandbox-bin:/usr/local/bin:/usr/bin:/bin:/sbin:/usr/sbin \
   --setenv HOME /home/opencode \
   --setenv USER opencode \
-  --setenv GIT_COMMITTER_NAME opencode \
+  --setenv GIT_COMMITTER_NAME OpenCode \
   --setenv GIT_COMMITTER_EMAIL opencode@localhost \
   --setenv TERM "${TERM:-xterm}" \
   --setenv LANG "${LANG:-C.UTF-8}" \
