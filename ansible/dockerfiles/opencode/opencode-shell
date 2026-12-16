@@ -6,6 +6,8 @@ case "$cwd" in
   /workspace|/workspace/*) ;;
   *) cwd=/workspace ;;
 esac
+# /tmp/opencode is bound from the container so sandboxed commands can hand
+# files, such as review artifacts, to the server's file tools.
 exec bwrap \
   --die-with-parent \
   --unshare-user \
@@ -27,6 +29,7 @@ exec bwrap \
   --dev /dev \
   --proc /proc \
   --tmpfs /tmp \
+  --bind /tmp/opencode /tmp/opencode \
   --tmpfs /home/opencode \
   --dir /home/opencode/.config \
   --dir /home/opencode/.config/opencode \
