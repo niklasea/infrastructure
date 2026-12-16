@@ -41,9 +41,13 @@ services:
       - "{{ opencode_bind_address }}:{{ opencode_port }}:{{ opencode_port }}"
     cap_drop:
       - ALL
+    cap_add:
+      - SETFCAP
     security_opt:
       - no-new-privileges:true
       - seccomp=unconfined
+      - apparmor=unconfined
+      - systempaths=unconfined
     healthcheck:
       test:
         - CMD-SHELL
