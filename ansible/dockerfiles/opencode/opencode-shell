@@ -12,6 +12,7 @@ esac
 # Without the mount the sandbox keeps its private /tmp, so files written there
 # are not visible to the server and nothing is exposed.
 # The sandbox home is empty, so bind in the owner's git identity file for agent commits; --ro-bind-try allows a missing file.
+# The owner's identity is the commit author, and OpenCode stays the committer.
 exec bwrap \
   --die-with-parent \
   --unshare-user \
@@ -45,6 +46,8 @@ exec bwrap \
   --setenv PATH /usr/local/lib/opencode/sandbox-bin:/usr/local/bin:/usr/bin:/bin:/sbin:/usr/sbin \
   --setenv HOME /home/opencode \
   --setenv USER opencode \
+  --setenv GIT_COMMITTER_NAME opencode \
+  --setenv GIT_COMMITTER_EMAIL opencode@localhost \
   --setenv TERM "${TERM:-xterm}" \
   --setenv LANG "${LANG:-C.UTF-8}" \
   --chdir "$cwd" \
