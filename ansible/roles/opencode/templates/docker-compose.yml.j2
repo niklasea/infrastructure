@@ -58,7 +58,7 @@ services:
     networks:
       - default
 {% if opencode_rea_enabled | bool %}
-      - "{{ opencode_rea_network }}"
+      - opencode-rea
 {% endif %}
     healthcheck:
       test:
@@ -73,7 +73,7 @@ services:
 {% if opencode_rea_enabled | bool %}
 
   "{{ opencode_rea_service_name }}":
-    image: "{{ opencode_rea_image }}"
+    image: "ghcr.io/niklasea/rea:{{ ('sha-' ~ (lookup('env', 'GITHUB_SHA') | default('', true))[:7]) if lookup('env', 'GITHUB_SHA') else opencode_rea_version }}"
     container_name: "{{ opencode_rea_service_name }}"
     restart: unless-stopped
     command:
@@ -91,16 +91,18 @@ services:
     stop_grace_period: 30s
     pids_limit: 1024
     cpus: "{{ [ ((ansible_facts['processor_vcpus'] | default(2) | int) * 0.75), 1.0 ] | max | round(1) }}"
-    mem_limit: "{{ opencode_rea_memory_limit }}"
-    memswap_limit: "{{ opencode_rea_memory_limit }}"
+    # Ghidra documents a 4 GB minimum; raise this when the host has headroom.
+    mem_limit: "4G"
+    memswap_limit: "4G"
     shm_size: "512m"
     environment:
       HOME: /home/rea
       # REA validates this at startup and only accepts lowercase levels.
       REA_LOG_LEVEL: info
       REA_ANALYSIS_PROVIDER: ghidra
-      GHIDRA_HEADLESS_MAXMEM: "{{ opencode_rea_ghidra_maxmem }}"
-      REA_MCP_OUTPUT_SCHEMA_PROFILE: "{{ opencode_rea_schema_profile }}"
+      # Keep the JVM heap below the container limit for native decompilers.
+      GHIDRA_HEADLESS_MAXMEM: "2G"
+      REA_MCP_OUTPUT_SCHEMA_PROFILE: compact
       TMPDIR: /home/rea/tmp
 {% if opencode_rea_tool_families | length > 0 %}
       REA_MCP_TOOL_FAMILIES: "{{ opencode_rea_tool_families }}"
@@ -108,15 +110,15 @@ services:
     tmpfs:
       - /tmp:rw,nosuid,nodev,size=1g
     volumes:
-      - "{{ opencode_workspace_server_dir }}:{{ opencode_container_workspace }}:{{ 'ro' if opencode_rea_workspace_read_only | bool else 'rw' }}"
-      - "{{ opencode_workspace_dir }}:{{ opencode_container_sandbox_workspace }}:{{ 'ro' if opencode_rea_workspace_read_only | bool else 'rw' }}"
+      - "{{ opencode_workspace_server_dir }}:{{ opencode_container_workspace }}:ro"
+      - "{{ opencode_workspace_dir }}:{{ opencode_container_sandbox_workspace }}:ro"
       - "{{ opencode_rea_home_dir }}:/home/rea"
     cap_drop:
       - ALL
     security_opt:
       - no-new-privileges:true
     networks:
-      - "{{ opencode_rea_network }}"
+      - opencode-rea
     # Liveness only; OpenCode retries MCP initialization after startup.
     healthcheck:
       test: ["CMD", "node", "-e", "const socket = require('node:net').connect({{ opencode_rea_port }}, '127.0.0.1'); socket.setTimeout(2000); socket.on('connect', () => process.exit(0)); socket.on('timeout', () => process.exit(1)); socket.on('error', () => process.exit(1));"]
@@ -128,6 +130,6 @@ services:
 {% if opencode_rea_enabled | bool %}
 
 networks:
-  "{{ opencode_rea_network }}":
+  opencode-rea:
     internal: true
 {% endif %}
