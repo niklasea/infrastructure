@@ -19,6 +19,10 @@ opencode_container_home: /home/opencode
 opencode_container_workspace: /workspace
 opencode_container_sandbox_workspace: /workspace-sandbox
 
+# Agent commits are attributed to this identity; the OpenCode co-author trailer marks the agent's part.
+opencode_git_author_name: Niklas Elmose Andersen
+opencode_git_author_email: 54517941+niklasea@users.noreply.github.com
+
 # Host checkout of the skills repository. The checkout is mounted read-only
 # over the global skills, agents, and AGENTS.md paths, so updating it and
 # reloading OpenCode is the install step.
