@@ -18,7 +18,7 @@ RUN apk add --no-cache patch \
 
 FROM ghcr.io/anomalyco/opencode:${OPENCODE_BASE_VERSION}
 
-ARG APK_PACKAGES="git bubblewrap ca-certificates github-cli python3 py3-pip"
+ARG APK_PACKAGES="git bubblewrap ca-certificates curl github-cli python3 py3-pip wget"
 
 COPY --from=caddy /usr/bin/caddy /usr/local/bin/caddy
 COPY --from=fallback-plugin /fallback-plugin /usr/local/lib/opencode/fallback-plugin
