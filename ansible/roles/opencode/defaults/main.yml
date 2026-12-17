@@ -52,6 +52,10 @@ opencode_orchestrator_effort: high
 opencode_implementer_model: command-code/deepseek-v4.1-flash
 opencode_implementer_effort: high
 opencode_explore_effort: low
+# The lane finds the defects, so it runs on a different model family than the
+# implementer that wrote the code; the refuter and fixer use the implementer model.
+opencode_review_lane_model: command-code/muse-ember-1-1
+opencode_review_lane_effort: high
 opencode_orchestrator_fallback_models:
   - command-code/qwen4-max#high
   - deepseek/deepseek-flash
@@ -62,7 +66,7 @@ opencode_fallback_plugin: opencode-runtime-fallback@0.3.1
 # Request zero data retention on M4, Qwen, GLM and Claude. DeepSeek stays
 # non-ZDR so ZDR metering does not replace its boosted allowance with the default one.
 opencode_zdr: true
-opencode_default_agent: orchestrator
+opencode_default_agent: plan
 # OpenCode's Parallel provider uses keyless mode when no key is configured.
 opencode_websearch_provider: parallel
 
