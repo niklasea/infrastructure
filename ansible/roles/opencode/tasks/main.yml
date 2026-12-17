@@ -124,6 +124,10 @@
       mode: '700'
       owner: "{{ docker_remap_user }}"
       group: "{{ docker_remap_user }}"
+    - path: "{{ opencode_rea_workspace_dir }}"
+      mode: '700'
+      owner: "{{ docker_remap_user }}"
+      group: "{{ docker_remap_user }}"
 
 - name: Mount the workspace without symlink following for server tools
   become: true

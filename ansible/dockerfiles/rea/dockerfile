@@ -102,7 +102,7 @@ RUN mkdir -p /home/rea/tmp \
   && GHIDRA_HEADLESS_MAXMEM=512M \
      timeout 600 rea analyze /bin/true --provider ghidra --json >/dev/null \
   && rm -rf /home/rea /tmp/* \
-  && mkdir -p /home/rea/tmp
+  && mkdir -p /home/rea/tmp /workspace/rea-workspace
 
 # The bind-mounted home is owned by the remap user that container root maps to.
 USER root

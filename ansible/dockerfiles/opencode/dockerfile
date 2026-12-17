@@ -52,7 +52,7 @@ RUN GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git clone --depth 1 \
       git -C /tmp/rea-skill sparse-checkout set .agents/skills/reverse-engineer-anything \
   && mkdir -p /usr/local/share/opencode/skills \
   && cp -a /tmp/rea-skill/.agents/skills/reverse-engineer-anything /usr/local/share/opencode/skills/ \
-  && printf '\n\n> The REA CLI is not installed in this environment. Use the REA MCP tools instead of running `rea` or `npx` in a shell.\n' >> /usr/local/share/opencode/skills/reverse-engineer-anything/SKILL.md \
+  && printf '\n\n> The REA CLI is not installed in this environment. Use the REA MCP tools instead of running `rea` or `npx` in a shell. REA can only read files under `/workspace/rea-workspace`; copy or stage targets there before analyzing them.\n' >> /usr/local/share/opencode/skills/reverse-engineer-anything/SKILL.md \
   && rm -rf /tmp/rea-skill
 
 USER root

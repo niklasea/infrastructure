@@ -42,9 +42,9 @@ opencode_read_only: true
 opencode_memory_limit: "4G"
 
 # REA runs in a separate container so its tools cannot read OpenCode's
-# credentials or home. It can read the mounted workspace read-only, including
-# files that OpenCode's read rules hide; narrow opencode_workspace_dir if that
-# matters. The build workflow passes this version to both images.
+# credentials, home, or the rest of the workspace. Stage files for analysis
+# under opencode_rea_workspace_dir. The build workflow passes this version to
+# both images.
 opencode_rea_enabled: true
 opencode_rea_version: "7.0.0"
 opencode_rea_service_name: rea
@@ -52,6 +52,7 @@ opencode_rea_port: 8765
 # REA state and temporary Ghidra data live on the OpenCode data image so they
 # share its quota instead of filling the host filesystem.
 opencode_rea_home_dir: "{{ opencode_data_dir }}/rea"
+opencode_rea_workspace_dir: "{{ opencode_workspace_dir }}/rea-workspace"
 # Advertise families relevant to the installed engines. Individual tools that
 # need optional external binaries report themselves unavailable at call time.
 opencode_rea_tool_families: "session,direct,enhanced,native,artifact,electron,javascript-runtime,application"

@@ -85,7 +85,7 @@ services:
       - "{{ opencode_rea_port }}"
       - --allowed-hosts
       - "{{ opencode_rea_service_name }},127.0.0.1,localhost"
-    working_dir: "{{ opencode_container_workspace }}"
+    working_dir: "{{ opencode_container_workspace }}/rea-workspace"
     init: true
     read_only: true
     stop_grace_period: 30s
@@ -110,8 +110,7 @@ services:
     tmpfs:
       - /tmp:rw,nosuid,nodev,size=1g
     volumes:
-      - "{{ opencode_workspace_server_dir }}:{{ opencode_container_workspace }}:ro"
-      - "{{ opencode_workspace_dir }}:{{ opencode_container_sandbox_workspace }}:ro"
+      - "{{ opencode_rea_workspace_dir }}:{{ opencode_container_workspace }}/rea-workspace:ro"
       - "{{ opencode_rea_home_dir }}:/home/rea"
     cap_drop:
       - ALL
