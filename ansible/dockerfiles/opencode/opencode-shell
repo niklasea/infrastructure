@@ -6,10 +6,11 @@ case "$cwd" in
   /workspace|/workspace/*) ;;
   *) cwd=/workspace ;;
 esac
-# /tmp/opencode is bound from the container so sandboxed commands can hand
-# files, such as review artifacts, to the server's file tools. Without the
-# mount the sandbox keeps its private /tmp, so files written there are not
-# visible to the file tools and nothing is exposed.
+# The raw handoff directory is bound into the sandbox at /tmp/opencode so
+# sandboxed commands can hand files, such as review artifacts, to the server.
+# The server file tools see a separately synced export of regular files only.
+# Without the mount the sandbox keeps its private /tmp, so files written there
+# are not visible to the server and nothing is exposed.
 exec bwrap \
   --die-with-parent \
   --unshare-user \
@@ -31,7 +32,7 @@ exec bwrap \
   --dev /dev \
   --proc /proc \
   --tmpfs /tmp \
-  --bind-try /tmp/opencode /tmp/opencode \
+  --bind-try /home/opencode/handoff /tmp/opencode \
   --tmpfs /home/opencode \
   --dir /home/opencode/.config \
   --dir /home/opencode/.config/opencode \

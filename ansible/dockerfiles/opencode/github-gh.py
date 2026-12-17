@@ -75,6 +75,14 @@ def git_output(cwd, *args):
     return result.stdout if result.returncode == 0 else ""
 
 
+GITHUB_PREFIXES = (
+    "https://github.com/",
+    "http://github.com/",
+    "ssh://git@github.com/",
+    "git@github.com:",
+)
+
+
 def github_proxy_base():
     try:
         result = subprocess.run(
@@ -90,20 +98,12 @@ def github_proxy_base():
     for line in result.stdout.splitlines():
         key, _, value = line.partition(" ")
         if (
-            value in ("https://github.com/", "git@github.com:")
+            value in GITHUB_PREFIXES
             and key.startswith("url.")
             and key.endswith(".insteadof")
         ):
             return key[len("url.") : -len(".insteadof")]
     return None
-
-
-GITHUB_PREFIXES = (
-    "https://github.com/",
-    "http://github.com/",
-    "ssh://git@github.com/",
-    "git@github.com:",
-)
 
 
 def github_owner_repo(url, base):
@@ -114,7 +114,7 @@ def github_owner_repo(url, base):
         if path.endswith(".git"):
             path = path[: -len(".git")]
         parts = path.strip("/").split("/")
-        if len(parts) == 2 and all(parts):
+        if len(parts) == 2 and all(part and part not in (".", "..") for part in parts):
             return f"{parts[0]}/{parts[1]}"
         return None
     return None
@@ -136,8 +136,8 @@ def remote_urls(cwd):
 # the insteadOf rewrite, so it sees the local proxy instead of github.com. Its
 # git therefore runs without the system config, which leaves the stored URL
 # visible, and gets a proxy push URL for remotes that have none. A push URL the
-# repository configured itself is left alone unless it also points at GitHub.
-# The gh git wrapper restores the system rewrite for push commands.
+# repository configured itself is left alone; the gh git wrapper restores the
+# system rewrite for push commands.
 def github_remote_config(cwd):
     base = github_proxy_base()
     config = {}
@@ -149,13 +149,8 @@ def github_remote_config(cwd):
         if not owner_repo:
             continue
         has_github_remote = True
-        push_url = urls.get("pushurl")
-        if push_url is None:
+        if urls.get("pushurl") is None:
             config[f"remote.{name}.pushurl"] = f"{base}{owner_repo}.git"
-            continue
-        push_owner_repo = github_owner_repo(push_url, base)
-        if push_owner_repo:
-            config[f"remote.{name}.pushurl"] = f"{base}{push_owner_repo}.git"
     return has_github_remote, config
 
 

@@ -419,6 +419,16 @@
     },
     {
       "action": "external_directory",
+      "resource": "/home/opencode/handoff",
+      "effect": "deny"
+    },
+    {
+      "action": "external_directory",
+      "resource": "/home/opencode/handoff/*",
+      "effect": "deny"
+    },
+    {
+      "action": "external_directory",
       "resource": "{{ opencode_container_home }}/.cache/*",
       "effect": "allow"
     },
@@ -509,6 +519,16 @@
     },
     {
       "action": "read",
+      "resource": "/home/opencode/handoff",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "/home/opencode/handoff/*",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
       "resource": "{{ opencode_container_home }}/.local/share/opencode/*",
       "effect": "deny"
     },
@@ -580,6 +600,16 @@
     {
       "action": "edit",
       "resource": "/proc/*",
+      "effect": "deny"
+    },
+    {
+      "action": "edit",
+      "resource": "/home/opencode/handoff",
+      "effect": "deny"
+    },
+    {
+      "action": "edit",
+      "resource": "/home/opencode/handoff/*",
       "effect": "deny"
     },
     {
@@ -1096,6 +1126,16 @@
     },
     {
       "action": "tool.use",
+      "resource": "read:/home/opencode/handoff",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "read:/home/opencode/handoff/*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
       "resource": "read:*opencode.db*",
       "effect": "deny"
     },
@@ -1122,6 +1162,26 @@
     {
       "action": "tool.use",
       "resource": "edit:/proc/*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "edit:/home/opencode/handoff",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "edit:/home/opencode/handoff/*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "external_directory:/home/opencode/handoff",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "external_directory:/home/opencode/handoff/*",
       "effect": "deny"
     },
     {

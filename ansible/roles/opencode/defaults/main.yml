@@ -81,8 +81,10 @@ opencode_compaction_buffer: "15%"
 
 opencode_disable_claude_code: true
 
-# Server file tools read the shared handoff directory through a
-# no-symlink-follow view so a symlink created by the sandbox cannot lead them
-# out of it to protected files.
+# Sandbox-writable raw handoff input, mounted in the container at
+# /home/opencode/handoff and bound into the sandbox shell at /tmp/opencode.
 opencode_handoff_dir: "{{ opencode_data_dir }}/handoff"
+# Server-only export mounted at /tmp/opencode. A sync helper copies only
+# regular files and directories from the raw handoff, so a symlink created by
+# the sandbox cannot lead server file tools out of it to protected files.
 opencode_handoff_server_dir: "{{ opencode_data_dir }}/handoff-server"
