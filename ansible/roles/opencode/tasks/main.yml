@@ -183,6 +183,18 @@
     - src: github-git.Caddyfile.j2
       dest: "{{ opencode_managed_config_dir }}/Caddyfile"
       mode: '644'
+  loop_control:
+    label: "{{ item.dest }}"
+  no_log: "{{ item.no_log | default(false) }}"
+  register: _opencode_config
+
+- name: Render Compose configuration
+  become: true
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    mode: "{{ item.mode }}"
+  loop:
     - src: env.j2
       dest: "{{ opencode_compose_dir }}/.env"
       mode: '600'
@@ -193,7 +205,6 @@
   loop_control:
     label: "{{ item.dest }}"
   no_log: "{{ item.no_log | default(false) }}"
-  register: _opencode_config
 
 - name: Read service configuration
   become: true
@@ -247,7 +258,19 @@
     project_src: "{{ opencode_compose_dir }}"
     state: "present"
     pull: "missing"
-    recreate: "{{ 'always' if (_opencode_config is changed or _opencode_service_configuration is changed or _opencode_skills is changed) else 'auto' }}"
     remove_orphans: true
     wait: true
     wait_timeout: 300
+
+- name: Recreate OpenCode for OpenCode-only changes
+  become: true
+  community.docker.docker_compose_v2:
+    project_src: "{{ opencode_compose_dir }}"
+    state: "present"
+    pull: "missing"
+    services:
+      - opencode
+    recreate: always
+    wait: true
+    wait_timeout: 300
+  when: _opencode_config is changed or _opencode_service_configuration is changed or _opencode_skills is changed

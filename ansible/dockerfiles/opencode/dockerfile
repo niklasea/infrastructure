@@ -20,6 +20,8 @@ RUN apk add --no-cache patch \
 FROM ghcr.io/anomalyco/opencode:${OPENCODE_BASE_VERSION}
 
 ARG REA_AGENTS_VERSION
+# Keep the digest paired with REA_AGENTS_VERSION and its rea-agents tag.
+ARG REA_AGENTS_COMMIT=fc6867c5145d81031fe7637a56b75e4b720f20c9
 ARG APK_PACKAGES="git bubblewrap ca-certificates curl github-cli python3 py3-pip wget"
 
 COPY --from=caddy /usr/bin/caddy /usr/local/bin/caddy
@@ -50,6 +52,8 @@ RUN GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git clone --depth 1 \
       https://github.com/morluto/rea.git /tmp/rea-skill \
   && GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null \
       git -C /tmp/rea-skill sparse-checkout set .agents/skills/reverse-engineer-anything \
+  && test "$(GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git -C /tmp/rea-skill rev-parse HEAD)" = "${REA_AGENTS_COMMIT}" \
+      || { echo "REA skill commit mismatch for rea-agents-${REA_AGENTS_VERSION}: expected ${REA_AGENTS_COMMIT}" >&2; exit 1; } \
   && mkdir -p /usr/local/share/opencode/skills \
   && cp -a /tmp/rea-skill/.agents/skills/reverse-engineer-anything /usr/local/share/opencode/skills/ \
   && printf '\n\n> The REA CLI is not installed in this environment. Use the REA MCP tools instead of running `rea` or `npx` in a shell. REA can only read files under `/workspace/rea-workspace`; copy or stage targets there before analyzing them.\n' >> /usr/local/share/opencode/skills/reverse-engineer-anything/SKILL.md \
