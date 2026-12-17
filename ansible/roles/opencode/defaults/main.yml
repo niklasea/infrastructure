@@ -47,7 +47,11 @@ opencode_memory_limit: "4G"
 # matters. The version must match REA_AGENTS_VERSION in both Dockerfiles.
 opencode_rea_enabled: true
 opencode_rea_version: "7.0.0"
-opencode_rea_image: "ghcr.io/niklasea/rea:{{ opencode_rea_version }}"
+# The image workflow publishes a sha tag for every push to main, so deploys
+# from GitHub Actions wait for and pull the exact commit's image. Fall back to
+# the version tag when run outside Actions.
+opencode_rea_commit_sha: "{{ lookup('env', 'GITHUB_SHA') | default('', true) }}"
+opencode_rea_image: "ghcr.io/niklasea/rea:{{ ('sha-' ~ opencode_rea_commit_sha[:7]) if opencode_rea_commit_sha else opencode_rea_version }}"
 opencode_rea_service_name: rea
 opencode_rea_network: opencode-rea
 opencode_rea_port: 8765

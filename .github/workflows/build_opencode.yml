@@ -1,19 +1,18 @@
 ---
-name: Build OpenCode image
+name: Build OpenCode images
 
 on:
   push:
     branches:
       - main
-    paths:
-      - .github/workflows/build_opencode.yml
-      - .github/scripts/resolve-opencode-version.py
-      - ansible/dockerfiles/opencode/**
   pull_request:
     paths:
       - .github/workflows/build_opencode.yml
+      - .github/workflows/push_docker_image.yml
       - .github/scripts/resolve-opencode-version.py
       - ansible/dockerfiles/opencode/**
+      - ansible/dockerfiles/rea/**
+      - ansible/roles/opencode/defaults/main.yml
   schedule:
     # Weekly rebuild from the latest OpenCode V2 release.
     - cron: "17 4 * * 1"
@@ -26,6 +25,8 @@ on:
         type: string
 
 concurrency:
+  # Do not cancel an in-flight build: deployment waits for the per-commit sha
+  # tag built by this workflow.
   group: build-opencode-${{ github.ref }}
   cancel-in-progress: false
 
@@ -58,9 +59,48 @@ jobs:
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
+  check:
+    name: Check pinned REA settings
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      families: ${{ steps.version.outputs.families }}
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Compare REA settings
+        id: version
+        run: |
+          rea="$(sed -n 's/^ARG REA_AGENTS_VERSION=//p' ansible/dockerfiles/rea/dockerfile | head -n 1)"
+          skill="$(sed -n 's/^ARG REA_AGENTS_VERSION=//p' ansible/dockerfiles/opencode/dockerfile | head -n 1)"
+          role="$(sed -n 's/^opencode_rea_version:[[:space:]]*//p' ansible/roles/opencode/defaults/main.yml | head -n 1 | sed 's/[[:space:]]*#.*$//' | tr -d "\"'")"
+          families="$(sed -n 's/^opencode_rea_tool_families:[[:space:]]*//p' ansible/roles/opencode/defaults/main.yml | head -n 1 | sed 's/[[:space:]]*#.*$//' | tr -d "\"'")"
+          if ! printf '%s\n' "$rea" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "invalid REA version: $rea" >&2
+            exit 1
+          fi
+          if [ "$rea" != "$skill" ] || [ "$rea" != "$role" ]; then
+            echo "REA version mismatch: rea=$rea skill=$skill role=$role" >&2
+            exit 1
+          fi
+          if [ -n "$families" ] && ! printf '%s\n' "$families" | grep -Eq '^[a-z0-9-]+(,[a-z0-9-]+)*$'; then
+            echo "invalid REA tool families: $families" >&2
+            exit 1
+          fi
+          echo "version=$rea" >> "$GITHUB_OUTPUT"
+          echo "families=$families" >> "$GITHUB_OUTPUT"
+
   build:
     name: Build OpenCode image
-    needs: resolve
+    needs:
+      - resolve
+      - check
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -100,3 +140,20 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           push: true
           build-args: "OPENCODE_BASE_VERSION=${{ needs.resolve.outputs.version }}"
+
+  build-rea:
+    name: Build REA image
+    needs: check
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/push_docker_image.yml
+    with:
+      image_name: ghcr.io/niklasea/rea
+      custom_tag: ${{ needs.check.outputs.version }}
+      custom_tag_enable: ${{ github.ref == 'refs/heads/main' }}
+      context: ansible/dockerfiles/rea
+      file: ansible/dockerfiles/rea/dockerfile
+      build-args: |
+        REA_AGENTS_VERSION=${{ needs.check.outputs.version }}
+        REA_MCP_TOOL_FAMILIES=${{ needs.check.outputs.families }}

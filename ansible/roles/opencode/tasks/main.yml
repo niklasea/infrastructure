@@ -212,10 +212,10 @@
       - opencode
     policy: always
 
-# The REA image is built in a separate workflow triggered by the same push.
-# A sha-tagged image only exists once that build finishes, so wait out the
-# 60-minute build timeout plus slack for a queued build instead of the
-# shorter moving-tag window.
+# The REA image is built in the same workflow as the OpenCode image on every
+# push to main. A sha-tagged image only exists once that build finishes, so
+# wait out the 60-minute build timeout plus slack for a queued build instead
+# of the shorter moving-tag window.
 - name: Pull REA image
   become: true
   when: opencode_rea_enabled | bool
