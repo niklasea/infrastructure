@@ -15,7 +15,8 @@ COPY opencode-runtime-fallback-compaction-child.patch /tmp/opencode-runtime-fall
 # it stops matching.
 # The compaction child must not have a parentID because OpenCode reports
 # finished children back to the parent and wakes it, causing an auto-compaction
-# loop on failure.
+# loop on failure. Keep the host's default location so workspace-backed
+# sessions keep their workspaceID.
 # hadolint ignore=DL3018
 RUN apk add --no-cache patch \
   && npm install --omit=dev --ignore-scripts --legacy-peer-deps --prefix /fallback-plugin opencode-runtime-fallback@0.3.1 \
