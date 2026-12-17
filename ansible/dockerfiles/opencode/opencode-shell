@@ -7,7 +7,9 @@ case "$cwd" in
   *) cwd=/workspace ;;
 esac
 # /tmp/opencode is bound from the container so sandboxed commands can hand
-# files, such as review artifacts, to the server's file tools.
+# files, such as review artifacts, to the server's file tools. Without the
+# mount the sandbox keeps its private /tmp, so files written there are not
+# visible to the file tools and nothing is exposed.
 exec bwrap \
   --die-with-parent \
   --unshare-user \
@@ -29,7 +31,7 @@ exec bwrap \
   --dev /dev \
   --proc /proc \
   --tmpfs /tmp \
-  --bind /tmp/opencode /tmp/opencode \
+  --bind-try /tmp/opencode /tmp/opencode \
   --tmpfs /home/opencode \
   --dir /home/opencode/.config \
   --dir /home/opencode/.config/opencode \

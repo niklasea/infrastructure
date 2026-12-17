@@ -15,10 +15,10 @@ for arg in "$@"; do
     --)
       end_options=1
       ;;
-    -C|-c|--git-dir|--work-tree|--namespace|--exec-path|--config-env)
+    -C|-c|--git-dir|--work-tree|--namespace|--exec-path|--config-env|--super-prefix|--attr-source)
       skip_next=1
       ;;
-    -C*|-c*|--git-dir=*|--work-tree=*|--namespace=*|--exec-path=*|--config-env=*)
+    -C*|-c*|--git-dir=*|--work-tree=*|--namespace=*|--exec-path=*|--config-env=*|--super-prefix=*|--attr-source=*)
       ;;
     -*)
       ;;

@@ -122,6 +122,25 @@
     opts: bind,nosymfollow
     state: mounted
 
+- name: Check handoff mount options
+  become: true
+  ansible.builtin.command:
+    cmd: "findmnt --raw -n -o SOURCE,FSTYPE,OPTIONS --mountpoint {{ opencode_handoff_server_dir }}"
+  register: _opencode_handoff_mount_check
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Require no-symlink-follow on the handoff mount
+  ansible.builtin.assert:
+    that:
+      - >-
+        _opencode_handoff_mount_check.rc == 0 and
+        (_opencode_handoff_mount_check.stdout.split() | length) >= 3 and
+        'nosymfollow' in _opencode_handoff_mount_check.stdout.split()[2].split(',')
+    fail_msg: "{{ opencode_handoff_server_dir }} is not mounted with nosymfollow."
+    quiet: true
+
 - name: Install skills source
   become: true
   ansible.builtin.git:
