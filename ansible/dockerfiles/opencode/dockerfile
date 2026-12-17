@@ -1,5 +1,6 @@
 # Pin the upstream V2 base; upstream :latest still points at v1.
 ARG OPENCODE_BASE_VERSION=2.4.1
+ARG REA_AGENTS_VERSION=7.0.0
 FROM caddy:2.11.9@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7 AS caddy
 FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS fallback-plugin
 
@@ -18,6 +19,9 @@ RUN apk add --no-cache patch \
 
 FROM ghcr.io/anomalyco/opencode:${OPENCODE_BASE_VERSION}
 
+ARG REA_AGENTS_VERSION
+# Keep the digest paired with REA_AGENTS_VERSION and its rea-agents tag.
+ARG REA_AGENTS_COMMIT=fc6867c5145d81031fe7637a56b75e4b720f20c9
 ARG APK_PACKAGES="git bubblewrap ca-certificates curl github-cli python3 py3-pip wget"
 
 COPY --from=caddy /usr/bin/caddy /usr/local/bin/caddy
@@ -39,6 +43,21 @@ RUN apk add --no-cache ${APK_PACKAGES} \
   && git config --system --add url."http://127.0.0.1:8080/github/".insteadOf "git@github.com:" \
   && git config --system --add url."http://127.0.0.1:8080/github/".insteadOf "ssh://git@github.com/" \
   && git config --system --add url."http://127.0.0.1:8080/github/".insteadOf "http://github.com/"
+
+# Copy the REA investigation skill from the matching release tag. The image
+# already has git; fetch only the skill directory so no Node/npm stage is needed.
+RUN GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git clone --depth 1 \
+      --branch "rea-agents-${REA_AGENTS_VERSION}" \
+      --filter=blob:none --sparse \
+      https://github.com/morluto/rea.git /tmp/rea-skill \
+  && GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null \
+      git -C /tmp/rea-skill sparse-checkout set .agents/skills/reverse-engineer-anything \
+  && test "$(GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git -C /tmp/rea-skill rev-parse HEAD)" = "${REA_AGENTS_COMMIT}" \
+      || { echo "REA skill commit mismatch for rea-agents-${REA_AGENTS_VERSION}: expected ${REA_AGENTS_COMMIT}" >&2; exit 1; } \
+  && mkdir -p /usr/local/share/opencode/skills \
+  && cp -a /tmp/rea-skill/.agents/skills/reverse-engineer-anything /usr/local/share/opencode/skills/ \
+  && printf '\n\n> The REA CLI is not installed in this environment. Use the REA MCP tools instead of running `rea` or `npx` in a shell. REA can only read files under `/workspace/rea-workspace`; copy or stage targets there before analyzing them.\n' >> /usr/local/share/opencode/skills/reverse-engineer-anything/SKILL.md \
+  && rm -rf /tmp/rea-skill
 
 USER root
 

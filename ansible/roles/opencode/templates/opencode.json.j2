@@ -300,6 +300,9 @@
   ],
   "default_agent": "{{ opencode_default_agent }}",
   "update": "disable",
+  "worktree": {
+    "directory": "{{ opencode_container_workspace }}/.worktrees"
+  },
   "websearch": {
     "provider": "{{ opencode_websearch_provider }}"
   },
@@ -312,6 +315,8 @@
   },
   "watcher": {
     "ignore": [
+      ".worktrees/**",
+      "rea-workspace/**",
       "node_modules/**",
       "dist/**",
       "build/**",
@@ -329,12 +334,27 @@
   },
   "mcp": {
     "servers": {
+{% if opencode_rea_enabled | bool %}
+      "{{ opencode_rea_service_name }}": {
+        "type": "remote",
+        "url": "http://{{ opencode_rea_service_name }}:{{ opencode_rea_port }}/mcp",
+        "oauth": false,
+        "pool": true,
+        "timeout": {
+          "startup": 60000,
+          "catalog": 120000
+        }
+      },
+{% endif %}
       "home-assistant": {
         "type": "remote",
         "url": "https://homeassistant.{{ local_domain }}/api/mcp"
       }
     }
   },
+{% if opencode_rea_enabled | bool %}
+  "skills": ["/usr/local/share/opencode/skills"],
+{% endif %}
   "agents": {
     "build": {
       "model": "{{ opencode_implementer_model }}#{{ opencode_implementer_effort }}",
@@ -369,6 +389,23 @@
       "model": "{{ opencode_implementer_model }}#{{ opencode_explore_effort }}",
       "steps": 200,
       "permissions": [
+{% if opencode_rea_enabled | bool %}
+        {
+          "action": "{{ opencode_rea_service_name }}_*",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "opencode_list_mcp_resources",
+          "resource": "{{ opencode_rea_service_name }}",
+          "effect": "deny"
+        },
+        {
+          "action": "opencode_read_mcp_resource",
+          "resource": "{{ opencode_rea_service_name }}:*",
+          "effect": "deny"
+        },
+{% endif %}
         {
           "action": "edit",
           "resource": "*",
@@ -869,6 +906,13 @@
       "resource": "*",
       "effect": "deny"
     },
+{% if opencode_rea_enabled | bool %}
+    {
+      "action": "mcp.use",
+      "resource": "{{ opencode_rea_service_name }}",
+      "effect": "allow"
+    },
+{% endif %}
     {
       "action": "mcp.use",
       "resource": "home-assistant",
