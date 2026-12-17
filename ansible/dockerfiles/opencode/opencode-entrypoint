@@ -5,4 +5,5 @@ XDG_DATA_HOME=/tmp/caddy-data \
 XDG_CONFIG_HOME=/tmp/caddy-config \
 caddy run --watch --config /etc/opencode/Caddyfile --adapter caddyfile &
 python3 /usr/local/lib/opencode/github-gh.py serve &
+python3 /usr/local/lib/opencode/handoff-sync.py &
 exec opencode "$@"

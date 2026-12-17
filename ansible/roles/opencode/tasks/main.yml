@@ -64,6 +64,19 @@
     opts: loop,nosuid,nodev
     state: mounted
 
+- name: Unmount the old handoff bind mount
+  become: true
+  ansible.posix.mount:
+    path: "{{ opencode_handoff_server_dir }}"
+    state: unmounted
+
+- name: Remove the old handoff bind mount entry
+  become: true
+  ansible.posix.mount:
+    path: "{{ opencode_handoff_server_dir }}"
+    src: "{{ opencode_handoff_dir }}"
+    state: absent
+
 - name: Create directories
   become: true
   ansible.builtin.file:
@@ -82,6 +95,14 @@
       owner: "{{ docker_remap_user }}"
       group: "{{ docker_remap_user }}"
     - path: "{{ opencode_workspace_server_dir }}"
+      mode: '700'
+      owner: "{{ docker_remap_user }}"
+      group: "{{ docker_remap_user }}"
+    - path: "{{ opencode_handoff_dir }}"
+      mode: '700'
+      owner: "{{ docker_remap_user }}"
+      group: "{{ docker_remap_user }}"
+    - path: "{{ opencode_handoff_server_dir }}"
       mode: '700'
       owner: "{{ docker_remap_user }}"
       group: "{{ docker_remap_user }}"
