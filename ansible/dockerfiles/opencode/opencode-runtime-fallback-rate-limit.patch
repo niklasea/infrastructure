@@ -18,8 +18,11 @@
    /quota.?exceeded/i,
    /quota.?protection/i,
    /key.?limit.?exceeded/i,
-@@ -25,7 +23,6 @@
-   /try.?again/i,
+@@ -22,10 +20,8 @@
+   /service.?unavailable/i,
+   /overloaded/i,
+   /temporarily.?unavailable/i,
+-  /try.?again/i,
    /credit.*balance.*too.*low/i,
    /insufficient.?(?:credits?|funds?|balance)/i,
 -  /(?:^|\s)429(?:\s|$)/,
