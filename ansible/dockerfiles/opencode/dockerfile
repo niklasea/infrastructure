@@ -17,19 +17,9 @@ RUN apk add --no-cache patch \
   && patch --batch -p1 -d /fallback-plugin/node_modules/opencode-runtime-fallback -i /tmp/opencode-runtime-fallback-rate-limit.patch \
   && rm /tmp/opencode-runtime-fallback-rate-limit.patch
 
-# Extract only the REA skill; the runtime image does not need Node or REA itself.
-FROM node:24.22.3-bookworm-slim AS rea-skill
-USER root
-ARG REA_AGENTS_VERSION
-WORKDIR /src
-RUN npm pack --silent "rea-agents@${REA_AGENTS_VERSION}" \
-  && tar -xzf rea-agents-*.tgz \
-  && mkdir -p /out \
-  && cp -a package/skills/reverse-engineer-anything /out/ \
-  && printf '\n\n> The REA CLI is not installed in this environment. Use the REA MCP tools instead of running `rea` or `npx` in a shell.\n' >> /out/reverse-engineer-anything/SKILL.md
-
 FROM ghcr.io/anomalyco/opencode:${OPENCODE_BASE_VERSION}
 
+ARG REA_AGENTS_VERSION
 ARG APK_PACKAGES="git bubblewrap ca-certificates curl github-cli python3 py3-pip wget"
 
 COPY --from=caddy /usr/bin/caddy /usr/local/bin/caddy
@@ -39,7 +29,6 @@ COPY --chmod=755 opencode-shell /usr/local/bin/opencode-shell
 COPY --chmod=755 github-gh.py /usr/local/lib/opencode/github-gh.py
 COPY --chmod=755 gh-sandbox-git /usr/local/lib/opencode/gh-sandbox-git
 COPY --chmod=755 handoff-sync.py /usr/local/lib/opencode/handoff-sync.py
-COPY --from=rea-skill /out/reverse-engineer-anything /usr/local/share/opencode/skills/reverse-engineer-anything
 
 # hadolint ignore=DL3018
 RUN apk add --no-cache ${APK_PACKAGES} \
@@ -52,6 +41,19 @@ RUN apk add --no-cache ${APK_PACKAGES} \
   && git config --system --add url."http://127.0.0.1:8080/github/".insteadOf "git@github.com:" \
   && git config --system --add url."http://127.0.0.1:8080/github/".insteadOf "ssh://git@github.com/" \
   && git config --system --add url."http://127.0.0.1:8080/github/".insteadOf "http://github.com/"
+
+# Copy the REA investigation skill from the matching release tag. The image
+# already has git; fetch only the skill directory so no Node/npm stage is needed.
+RUN GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git clone --depth 1 \
+      --branch "rea-agents-${REA_AGENTS_VERSION}" \
+      --filter=blob:none --sparse \
+      https://github.com/morluto/rea.git /tmp/rea-skill \
+  && GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null \
+      git -C /tmp/rea-skill sparse-checkout set .agents/skills/reverse-engineer-anything \
+  && mkdir -p /usr/local/share/opencode/skills \
+  && cp -a /tmp/rea-skill/.agents/skills/reverse-engineer-anything /usr/local/share/opencode/skills/ \
+  && printf '\n\n> The REA CLI is not installed in this environment. Use the REA MCP tools instead of running `rea` or `npx` in a shell.\n' >> /usr/local/share/opencode/skills/reverse-engineer-anything/SKILL.md \
+  && rm -rf /tmp/rea-skill
 
 USER root
 
