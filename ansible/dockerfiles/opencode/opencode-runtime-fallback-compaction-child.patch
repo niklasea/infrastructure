@@ -1,0 +1,11 @@
+--- a/dist/chunk-xxy9y228.js
++++ b/dist/chunk-xxy9y228.js
+@@ -613,8 +613,6 @@
+     try {
+       const admission = ctx.session.create({
+-        parentID,
+         title: "Compaction fallback",
+         agent: options.childAgent?.(parentAgent) ?? parentAgent,
+         model: parseModel(model),
+-        location: { directory: ctx.location.directory },
+         metadata: { [PLUGIN_NAME]: true, compaction: true },
