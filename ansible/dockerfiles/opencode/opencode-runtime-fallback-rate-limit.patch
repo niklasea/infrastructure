@@ -29,3 +29,61 @@
    /(?:^|\s)503(?:\s|$)/,
    /(?:^|\s)529(?:\s|$)/
  ];
+--- a/dist/chunk-xxy9y228.js
++++ b/dist/chunk-xxy9y228.js
+@@ -1150,14 +1150,36 @@
+     }, config.timeout_seconds * 1000);
+     state.timer.unref();
+   };
+-  const retry = (event) => {
++  const retry = async (event) => {
+     const state = states.get(event.sessionID);
+     if (!state || state.requestKind !== "primary" || state.agent !== event.agent || state.fallback.currentModel !== modelName2(event.model))
+       return;
+-    if (plan(event.sessionID, state, event.error))
++    const pending = plan(event.sessionID, state, event.error);
++    if (pending && !disposed && !state.cancelled && streamHealthy && !state.dispatch && !state.awaitingExecution) {
++      clearTimer(state);
++      let switched = false;
++      try {
++        await ctx.session.switchModel({ sessionID: event.sessionID, model: parseModelRef2(pending.newModel) }, { signal: controller.signal });
++        switched = true;
++      } catch (error) {
++        logError("V2 fallback retry switch failed", { sessionID: event.sessionID, error: String(error) });
++      }
++      if (switched) {
++        if (!disposed && !state.cancelled && state.pending === pending) {
++          clearTimer(state);
++          state.messageID = undefined;
++          state.requestToken = undefined;
++          state.active = true;
++          state.awaitingExecution = false;
++          event.decision = { retry: true, delay: 0 };
++        } else {
++          event.decision = { retry: false };
++        }
++        return;
++      }
++    }
++    if (pending || !disposed && !state.cancelled && streamHealthy && state.ownedExecution && isRetryableError(event.error, config.retry_on_errors, config.retryable_error_patterns)) {
+       event.decision = { retry: false };
+-    else if (!disposed && !state.cancelled && streamHealthy && state.ownedExecution && isRetryableError(event.error, config.retry_on_errors, config.retryable_error_patterns)) {
+-      event.decision = { retry: false };
+     }
+   };
+   const prompt = async (event) => {
+@@ -1354,6 +1376,14 @@
+         return;
+       }
+       const state = track(event.sessionID, event.agent, event.model);
++      if (state.pending && state.fallback.currentModel === state.pending.failedModel && modelName2(event.model) === state.pending.newModel) {
++        const pending = state.pending;
++        commitFallback(state.fallback, pending);
++        state.ownedExecution = true;
++        clearPending(state);
++        logInfo("V2 fallback retried", { sessionID: event.sessionID, from: pending.failedModel, to: pending.newModel });
++        notifications.notify({ sessionID: event.sessionID, from: pending.failedModel, to: pending.newModel, kind: "primary" });
++      }
+       clearTimer(state);
+       state.cancelled = false;
+       state.active = true;

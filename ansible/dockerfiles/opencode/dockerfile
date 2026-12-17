@@ -6,11 +6,12 @@ FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809
 
 COPY opencode-runtime-fallback-rate-limit.patch /tmp/opencode-runtime-fallback-rate-limit.patch
 
-# The fallback plugin treats rate limits as a reason to switch models; the patch
-# removes its rate-limit triggers so the host retries the same model. Common
-# rate-limit messages say "try again", so that built-in entry is removed as
-# well, while quota and usage-limit signals still switch models. Re-check the
-# patch on every plugin upgrade: patch fails the build when it stops matching.
+# Patch the fallback plugin's V2 runtime so rate-limit errors stay on OpenCode's
+# native same-model retry instead of switching models, while other fallback
+# errors switch models in the native retry hook before settlement; the existing
+# continuation fallback still handles cases where the host cannot retry in
+# place. Re-check the patch on every plugin upgrade: patch fails the build when
+# it stops matching.
 # hadolint ignore=DL3018
 RUN apk add --no-cache patch \
   && npm install --omit=dev --ignore-scripts --legacy-peer-deps --prefix /fallback-plugin opencode-runtime-fallback@0.3.1 \
