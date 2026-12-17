@@ -199,16 +199,14 @@
   failed_when: false
   no_log: true
 
-# The image workflow builds both images on every push to main; a per-commit
-# REA image may still be building, so retry the pull until it is published.
+# The per-commit images may still be building when deploy starts.
 - name: Pull images
   become: true
   community.docker.docker_compose_v2_pull:
     project_src: "{{ opencode_compose_dir }}"
     policy: always
   register: _opencode_image_pull
-  changed_when: false
-  retries: "{{ 240 if opencode_rea_enabled | bool and 'sha-' in opencode_rea_image else 180 }}"
+  retries: 240
   delay: 30
   until: _opencode_image_pull is success
 
