@@ -74,26 +74,20 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Compare REA settings
+      - name: Read REA settings
         id: version
         run: |
-          rea="$(sed -n 's/^ARG REA_AGENTS_VERSION=//p' ansible/dockerfiles/rea/dockerfile | head -n 1)"
-          skill="$(sed -n 's/^ARG REA_AGENTS_VERSION=//p' ansible/dockerfiles/opencode/dockerfile | head -n 1)"
-          role="$(sed -n 's/^opencode_rea_version:[[:space:]]*//p' ansible/roles/opencode/defaults/main.yml | head -n 1 | sed 's/[[:space:]]*#.*$//' | tr -d "\"'")"
+          version="$(sed -n 's/^opencode_rea_version:[[:space:]]*//p' ansible/roles/opencode/defaults/main.yml | head -n 1 | sed 's/[[:space:]]*#.*$//' | tr -d "\"'")"
           families="$(sed -n 's/^opencode_rea_tool_families:[[:space:]]*//p' ansible/roles/opencode/defaults/main.yml | head -n 1 | sed 's/[[:space:]]*#.*$//' | tr -d "\"'")"
-          if ! printf '%s\n' "$rea" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
-            echo "invalid REA version: $rea" >&2
-            exit 1
-          fi
-          if [ "$rea" != "$skill" ] || [ "$rea" != "$role" ]; then
-            echo "REA version mismatch: rea=$rea skill=$skill role=$role" >&2
+          if ! printf '%s\n' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "invalid REA version: $version" >&2
             exit 1
           fi
           if [ -n "$families" ] && ! printf '%s\n' "$families" | grep -Eq '^[a-z0-9-]+(,[a-z0-9-]+)*$'; then
             echo "invalid REA tool families: $families" >&2
             exit 1
           fi
-          echo "version=$rea" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "families=$families" >> "$GITHUB_OUTPUT"
 
   build:
@@ -139,7 +133,9 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           push: true
-          build-args: "OPENCODE_BASE_VERSION=${{ needs.resolve.outputs.version }}"
+          build-args: |
+            OPENCODE_BASE_VERSION=${{ needs.resolve.outputs.version }}
+            REA_AGENTS_VERSION=${{ needs.check.outputs.version }}
 
   build-rea:
     name: Build REA image

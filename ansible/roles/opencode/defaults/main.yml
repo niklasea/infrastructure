@@ -44,7 +44,7 @@ opencode_memory_limit: "4G"
 # REA runs in a separate container so its tools cannot read OpenCode's
 # credentials or home. It can read the mounted workspace read-only, including
 # files that OpenCode's read rules hide; narrow opencode_workspace_dir if that
-# matters. The version must match REA_AGENTS_VERSION in both Dockerfiles.
+# matters. The build workflow passes this version to both images.
 opencode_rea_enabled: true
 opencode_rea_version: "7.0.0"
 opencode_rea_service_name: rea
