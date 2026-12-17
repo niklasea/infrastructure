@@ -62,7 +62,8 @@ opencode_orchestrator_fallback_models:
 opencode_implementer_fallback_models:
   - opencode/deepseek-v4.1-flash-free
   - deepseek/deepseek-flash
-opencode_fallback_plugin: opencode-runtime-fallback@0.3.1
+# The image patches this plugin so a rate limit does not switch models.
+opencode_fallback_plugin: /usr/local/lib/opencode/fallback-plugin/node_modules/opencode-runtime-fallback
 # Request zero data retention on M4, Qwen, GLM and Claude. DeepSeek stays
 # non-ZDR so ZDR metering does not replace its boosted allowance with the default one.
 opencode_zdr: true
