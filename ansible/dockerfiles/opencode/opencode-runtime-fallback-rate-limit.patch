@@ -29,3 +29,83 @@
    /(?:^|\s)503(?:\s|$)/,
    /(?:^|\s)529(?:\s|$)/
  ];
+--- a/dist/chunk-xxy9y228.js
++++ b/dist/chunk-xxy9y228.js
+@@ -1150,14 +1150,58 @@
+     }, config.timeout_seconds * 1000);
+     state.timer.unref();
+   };
+-  const retry = (event) => {
++  const retry = async (event) => {
+     const state = states.get(event.sessionID);
+     if (!state || state.requestKind !== "primary" || state.agent !== event.agent || state.fallback.currentModel !== modelName2(event.model))
+       return;
+-    if (plan(event.sessionID, state, event.error))
++    let pending = plan(event.sessionID, state, event.error);
++    if (pending && !disposed && streamHealthy && !state.cancelled && states.get(event.sessionID) === state && state.pending === pending && !state.dispatch && !state.awaitingExecution) {
++      clearTimer(state);
++      await refreshInventory(true);
++      if (disposed || !streamHealthy || state.cancelled || states.get(event.sessionID) !== state || state.pending !== pending || state.dispatch || state.awaitingExecution) {
++        event.decision = { retry: false };
++        return;
++      }
++      if (!available(pending.newModel)) {
++        const refreshed = planFallback(event.sessionID, state.fallback, chain(state.agent), config, state.pendingBlockedProvider);
++        if (!refreshed.success) {
++          clearPending(state);
++          event.decision = { retry: false };
++          return;
++        }
++        pending = refreshed;
++        state.pending = refreshed;
++      }
++      let switched = false;
++      try {
++        await ctx.session.switchModel({ sessionID: event.sessionID, model: parseModelRef2(pending.newModel) }, { signal: controller.signal });
++        switched = true;
++      } catch (error) {
++        logError("V2 fallback retry switch failed", { sessionID: event.sessionID, error: String(error) });
++      }
++      if (switched) {
++        if (!disposed && streamHealthy && !state.cancelled && states.get(event.sessionID) === state && state.pending === pending && !state.dispatch && !state.awaitingExecution) {
++          clearTimer(state);
++          state.messageID = undefined;
++          state.requestToken = undefined;
++          state.active = true;
++          state.awaitingExecution = false;
++          event.decision = { retry: true, delay: 0 };
++        } else {
++          if (!disposed && states.get(event.sessionID) === state) {
++            try {
++              await ctx.session.switchModel({ sessionID: event.sessionID, model: parseModelRef2(pending.failedModel) }, { signal: controller.signal });
++            } catch (error) {
++              logError("V2 fallback retry rollback failed", { sessionID: event.sessionID, error: String(error) });
++            }
++          }
++          event.decision = { retry: false };
++        }
++        return;
++      }
++    }
++    if (pending || !disposed && !state.cancelled && streamHealthy && state.ownedExecution && isRetryableError(event.error, config.retry_on_errors, config.retryable_error_patterns)) {
+       event.decision = { retry: false };
+-    else if (!disposed && !state.cancelled && streamHealthy && state.ownedExecution && isRetryableError(event.error, config.retry_on_errors, config.retryable_error_patterns)) {
+-      event.decision = { retry: false };
+     }
+   };
+   const prompt = async (event) => {
+@@ -1363,6 +1407,14 @@
+       state.requestToken = token;
+       await resolveAgentFallback(event.agent);
+       if (!disposed && !state.cancelled && states.get(event.sessionID) === state && state.requestToken === token) {
++        if (state.pending && state.fallback.currentModel === state.pending.failedModel && modelName2(event.model) === state.pending.newModel) {
++          const pending = state.pending;
++          commitFallback(state.fallback, pending);
++          state.ownedExecution = true;
++          clearPending(state);
++          logInfo("V2 fallback retried", { sessionID: event.sessionID, from: pending.failedModel, to: pending.newModel });
++          notifications.notify({ sessionID: event.sessionID, from: pending.failedModel, to: pending.newModel, kind: "primary" });
++        }
+         startRequest(event.sessionID, state);
+       }
+     }));
