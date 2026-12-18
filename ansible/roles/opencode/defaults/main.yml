@@ -85,8 +85,9 @@ opencode_implementer_fallback_models:
   - deepseek/deepseek-flash
 # The image patches this plugin so a rate limit does not switch models.
 opencode_fallback_plugin: /usr/local/lib/opencode/fallback-plugin/node_modules/opencode-runtime-fallback
-# Request zero data retention on all Command Code models. DeepSeek stays
-# non-ZDR so ZDR metering does not replace its boosted allowance with the default one.
+# Request zero data retention on Command Code models except DeepSeek.
+# DeepSeek stays non-ZDR so ZDR metering does not replace its boosted
+# allowance with the default one.
 opencode_zdr: true
 opencode_default_agent: plan
 # OpenCode's Parallel provider uses keyless mode when no key is configured.
