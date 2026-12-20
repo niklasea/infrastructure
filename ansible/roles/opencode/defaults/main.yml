@@ -68,7 +68,7 @@ opencode_shell: /usr/local/bin/opencode-shell
 # primary agents carry their effort in the model reference and the TUI displays
 # that variant.
 opencode_orchestrator_model: command-code/mistral-5-flash
-opencode_orchestrator_effort: high
+opencode_orchestrator_effort: max
 opencode_implementer_model: command-code/deepseek-v4.1-flash
 opencode_implementer_effort: high
 opencode_explore_effort: low
