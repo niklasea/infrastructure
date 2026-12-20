@@ -3,8 +3,10 @@ immich_compose_dir: "{{ docker_compose_dir }}/immich"
 # Must already exist and be writable by the Docker remapped user.
 immich_upload_dir: "{{ immich_compose_dir }}/library"
 immich_db_data_dir: "{{ immich_compose_dir }}/postgres"
+# Ephemeral server cache; keep on local storage, not the SMB upload share.
+immich_cache_dir: "{{ immich_compose_dir }}/cache"
 
-immich_version: v3
+immich_version: v4
 immich_port: 8005
 immich_timezone: Etc/UTC
 
