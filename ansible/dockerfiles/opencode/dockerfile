@@ -14,14 +14,14 @@ COPY opencode-runtime-fallback-free-equivalents.patch /tmp/opencode-runtime-fall
 # continuation fallback still handles cases where the host cannot retry in
 # place. Re-check the patch on every plugin upgrade: patch fails the build when
 # it stops matching.
-# The free-equivalents patch expands each Command Code fallback entry to its
-# OpenCode '-free' twin when the runtime inventory offers one, tried
-# immediately before the paid entry, so free offers are used without listing
-# them explicitly.
 # The compaction child must not have a parentID because OpenCode reports
 # finished children back to the parent and wakes it, causing an auto-compaction
 # loop on failure. Keep the host's default location so workspace-backed
 # sessions keep their workspaceID.
+# The free-equivalents patch expands a Command Code fallback entry to its
+# OpenCode '-free' twin when the runtime inventory offers an allowlisted
+# zero-retention one, tried immediately before the paid entry, so free offers
+# are used without listing them explicitly.
 # hadolint ignore=DL3018
 RUN apk add --no-cache patch \
   && npm install --omit=dev --ignore-scripts --legacy-peer-deps --prefix /fallback-plugin opencode-runtime-fallback@0.3.1 \
