@@ -12,10 +12,6 @@
     - path: "{{ vaultwarden_data_dir }}"
       owner: "{{ docker_remap_user }}"
       group: "{{ docker_remap_user }}"
-    - path: "{{ vaultwarden_web_vault_dir }}"
-      owner: "{{ docker_remap_user }}"
-      group: "{{ docker_remap_user }}"
-      mode: '750'
 
 - name: Add Docker compose file
   become: true
@@ -23,9 +19,6 @@
     src: docker-compose.yml.j2
     dest: "{{ vaultwarden_compose_dir }}/docker-compose.yml"
     mode: '640'
-
-- ansible.builtin.include_tasks: web_vault.yml
-  when: vaultwarden_web_vault_enabled
 
 - name: Start Vaultwarden
   become: true
