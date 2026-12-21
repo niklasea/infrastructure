@@ -3,6 +3,7 @@
   "shell": "{{ opencode_shell }}",
   "model": "{{ opencode_orchestrator_model }}",
   "small_model": "{{ opencode_implementer_model }}",
+  "instructions": ["/etc/opencode/sandbox-guidance.md"],
   "providers": {
     "command-code": {
       "name": "Command Code",
@@ -400,7 +401,8 @@
         }
       }
     },
-    "/etc/opencode/plugins/orchestrator-prompt"
+    "/etc/opencode/plugins/orchestrator-prompt",
+    "-opencode.tool.cross-session"
   ],
   "default_agent": "{{ opencode_default_agent }}",
   "update": "disable",
@@ -543,6 +545,11 @@
     }
   },
   "permissions": [
+    {
+      "action": "opencode_session_create",
+      "resource": "*",
+      "effect": "deny"
+    },
     {
       "action": "external_directory",
       "resource": "*",

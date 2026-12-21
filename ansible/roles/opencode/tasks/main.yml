@@ -177,11 +177,14 @@
     - src: opencode.json.j2
       dest: "{{ opencode_managed_config_dir }}/opencode.json"
       mode: '644'
+    - src: github-git.Caddyfile.j2
+      dest: "{{ opencode_managed_config_dir }}/Caddyfile"
+      mode: '644'
     - src: orchestrator-prompt.ts.j2
       dest: "{{ opencode_managed_config_dir }}/plugins/orchestrator-prompt/index.ts"
       mode: '644'
-    - src: github-git.Caddyfile.j2
-      dest: "{{ opencode_managed_config_dir }}/Caddyfile"
+    - src: sandbox-guidance.md.j2
+      dest: "{{ opencode_managed_config_dir }}/sandbox-guidance.md"
       mode: '644'
   loop_control:
     label: "{{ item.dest }}"
