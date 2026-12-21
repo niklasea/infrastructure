@@ -1,26 +1,19 @@
 --- a/dist/chunk-xxy9y228.js
 +++ b/dist/chunk-xxy9y228.js
-@@ -998,6 +998,7 @@
-   };
-   const notifications = await registerFallbackNotifications(ctx, config);
-   registrations.push(notifications);
-+  const FREE_TWINS = { "deepseek-v4.1-flash": "deepseek-v4.1-flash-free" };
-   const configuredChain = (agent) => {
-     const merged = mergeAgentConfigs(resolvedAgents, agents);
-     const models = normalizeModels(readFallbackModels(agent, merged));
-@@ -1008,7 +1009,15 @@
+@@ -1008,7 +1008,16 @@
        models.unshift(primary);
      return models;
    };
 -  const chain = (agent) => configuredChain(agent).filter(available);
 +  const chain = (agent) => [...new Set(configuredChain(agent).flatMap((model) => {
 +    const { providerID, id, variant } = parseModelRef2(model);
-+    const freeID = providerID === "command-code" ? FREE_TWINS[id] : undefined;
-+    const freeVariants = freeID && inventory ? inventory.get(`opencode/${freeID}`) : undefined;
-+    if (!freeID || !freeVariants)
++    if (providerID !== "command-code" || !inventory)
 +      return [model];
-+    const free = variant && freeVariants.has(variant) ? `opencode/${freeID}#${variant}` : `opencode/${freeID}`;
-+    return [modelName2(parseModelRef2(free)), model];
++    const freeVariants = inventory.get(`opencode/${id}-free`);
++    if (!freeVariants)
++      return [model];
++    const free = variant && freeVariants.has(variant) ? `opencode/${id}-free#${variant}` : `opencode/${id}-free`;
++    return [model, modelName2(parseModelRef2(free))];
 +  }))].filter(available);
    const clearTimer = (state) => {
      clearTimeout(state.timer);

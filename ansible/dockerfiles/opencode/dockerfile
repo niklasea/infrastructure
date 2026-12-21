@@ -19,9 +19,9 @@ COPY opencode-runtime-fallback-free-equivalents.patch /tmp/opencode-runtime-fall
 # loop on failure. Keep the host's default location so workspace-backed
 # sessions keep their workspaceID.
 # The free-equivalents patch expands a Command Code fallback entry to its
-# OpenCode '-free' twin when the runtime inventory offers an allowlisted
-# zero-retention one, tried immediately before the paid entry, so free offers
-# are used without listing them explicitly.
+# OpenCode '-free' twin when the runtime inventory offers one, tried
+# immediately after the paid entry, so free offers are used without listing
+# them explicitly.
 # hadolint ignore=DL3018
 RUN apk add --no-cache patch \
   && npm install --omit=dev --ignore-scripts --legacy-peer-deps --prefix /fallback-plugin opencode-runtime-fallback@0.3.1 \
