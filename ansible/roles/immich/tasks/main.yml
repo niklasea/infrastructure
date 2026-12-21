@@ -47,15 +47,6 @@
     owner: "{{ docker_remap_user }}"
     group: "{{ docker_remap_user }}"
 
-- name: Create cache directory
-  become: true
-  ansible.builtin.file:
-    path: "{{ immich_cache_dir }}"
-    state: directory
-    mode: '755'
-    owner: "{{ docker_remap_user }}"
-    group: "{{ docker_remap_user }}"
-
 - name: Add configuration files
   become: true
   ansible.builtin.template:

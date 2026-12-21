@@ -18,7 +18,7 @@ services:
       - no-new-privileges:true
     volumes:
       - "{{ immich_upload_dir }}:/data"
-      - "{{ immich_cache_dir }}:/cache"
+      - cache:/cache
       - /etc/localtime:/etc/localtime:ro
 {% for path in immich_external_library_paths %}
       - "{{ path }}:{{ path }}:ro"
@@ -105,4 +105,5 @@ services:
       disable: false
 
 volumes:
+  cache:
   model-cache:
