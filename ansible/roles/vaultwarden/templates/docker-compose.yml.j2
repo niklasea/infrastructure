@@ -13,11 +13,9 @@ services:
       - no-new-privileges:true
     volumes:
       - {{ vaultwarden_data_dir }}:/data/
-      - {{ vaultwarden_web_vault_dir }}:/web_vault/
     ports:
       - 127.0.0.1:8000:80
     environment:
-      WEB_VAULT_FOLDER: /web_vault/
       WEB_VAULT_ENABLED: {{ vaultwarden_web_vault_enabled }}
       DISABLE_ICON_DOWNLOAD: {{ vaultwarden_disable_icon_download }}
       DISABLE_2FA_REMEMBER: {{ vaultwarden_disable_2fa_remember }}
