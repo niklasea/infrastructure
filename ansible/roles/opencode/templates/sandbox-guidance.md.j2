@@ -1,0 +1,13 @@
+# Shell sandbox
+
+Commands run by the shell tool execute in a sandbox, not on the host or in the server's filesystem view:
+
+- The environment is cleared: no API keys, tokens, or `GH_TOKEN` exist in the sandbox, and `/etc/opencode` (the OpenCode config) is hidden. Do not look for credentials there or anywhere in the sandbox.
+- `/tmp` is private and discarded when the command exits; the server cannot see it. To pass files to the server (for example review artifacts), write regular files under `/tmp/opencode` in the sandbox; that directory is synced to the server, regular files only and no symlinks.
+- `/workspace` is writable from both the file tools and the shell, and the shell starts there. The file tools use a no-symlink view while the shell follows symlinks, so behavior differs by tool.
+- Home is empty except your git identity and the skills mount; system directories are read-only.
+
+`git` and `gh` in the sandbox are wrappers first on `PATH`; run them normally:
+
+- Git needs no credentials: your author identity is preconfigured, and pushes are routed through the local GitHub proxy automatically. Never add tokens to remotes or commands.
+- `gh` is brokered server-side with an allowlist: `pr` checks/comment/create/diff/edit/list/ready/status/view, `search`, and `auth status` only. Other subcommands (for example `repo`, `issue`, or `api`) are unavailable and will not work no matter how they are invoked. `pr` view/list/status/checks and `search` also reject formatter flags (`--jq`, `--template`, `-q`, `-t`), and every `gh` command must run from inside `/workspace`.
