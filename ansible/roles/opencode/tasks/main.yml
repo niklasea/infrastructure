@@ -4,10 +4,7 @@
     that:
       - opencode_github_token | length > 0
       - opencode_api_keys is mapping
-      - opencode_orchestrator_effort in ['low', 'high', 'max']
-    fail_msg: >-
-      Set the OpenCode GitHub token and API key mapping before deploying, and
-      use an orchestrator effort Mistral 5 Flash supports (low, high, or max).
+    fail_msg: Set the OpenCode GitHub token and API key mapping before deploying.
     quiet: true
 
 - name: Ensure Docker is running
