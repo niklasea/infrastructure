@@ -270,6 +270,39 @@
               "write": 0
             }
           }
+        },
+        "gemini-helium": {
+          "modelID": "google/gemini-helium",
+          "name": "Gemini Helium (Command Code)",
+{% if opencode_zdr | bool %}
+          "headers": {
+            "x-cmd-zdr": "1"
+          },
+{% endif %}
+          "settings": {
+            "reasoningEffort": "high"
+          },
+          "capabilities": {
+            "tools": true,
+            "input": ["text", "image"],
+            "output": ["text"],
+            "reasoning": {
+              "supported": true,
+              "effort": ["minimal", "low", "medium", "high", "xhigh"]
+            }
+          },
+          "limit": {
+            "context": 1048576,
+            "output": 65536
+          },
+          "cost": {
+            "input": 1.5,
+            "output": 7.5,
+            "cache": {
+              "read": 0.075,
+              "write": 0
+            }
+          }
         }
       }
     },
