@@ -83,8 +83,8 @@ opencode_review_lane_effort: high
 # patched plugin instead of being listed here.
 opencode_orchestrator_fallback_models:
   - command-code/mistral-5-flash#max
-  - command-code/muse-ember-1-1#high
-  - command-code/deepseek-v4.1-flash#high
+  - command-code/muse-ember-1-1#max
+  - command-code/deepseek-v4.1-flash#max
   - deepseek/deepseek-flash
 opencode_implementer_fallback_models:
   - command-code/deepseek-v4.1-flash#high
