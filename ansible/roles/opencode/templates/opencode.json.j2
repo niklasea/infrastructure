@@ -48,6 +48,11 @@
         "deepseek-v4.1-flash": {
           "modelID": "deepseek/deepseek-v4.1-flash",
           "name": "DeepSeek V4.1 Flash (Command Code)",
+{% if opencode_zdr | bool %}
+          "headers": {
+            "x-cmd-zdr": "1"
+          },
+{% endif %}
           "settings": {
             "reasoningEffort": "{{ opencode_implementer_effort }}"
           },
@@ -139,7 +144,7 @@
             }
           }
         },
-        "muse-ember-1-1": {
+        "muse-ember-1.1": {
           "modelID": "meta/muse-ember-1.1",
           "name": "Muse Ember 1.1 (Command Code)",
 {% if opencode_zdr | bool %}
@@ -201,6 +206,105 @@
             "output": 10,
             "cache": {
               "read": 0.2,
+              "write": 0
+            }
+          }
+        },
+        "mistral-5-flash": {
+          "modelID": "mistral/mistral-5-flash",
+          "name": "Mistral 5 Flash (Command Code)",
+{% if opencode_zdr | bool %}
+          "headers": {
+            "x-cmd-zdr": "1"
+          },
+{% endif %}
+          "settings": {
+            "reasoningEffort": "{{ opencode_orchestrator_effort }}"
+          },
+          "capabilities": {
+            "tools": true,
+            "input": ["text", "image"],
+            "output": ["text"],
+            "reasoning": {
+              "supported": true,
+              "effort": ["low", "high", "max"]
+            }
+          },
+          "limit": {
+            "context": 1048576,
+            "output": 262144
+          },
+          "cost": {
+            "input": 0.21,
+            "output": 0.6,
+            "cache": {
+              "read": 0.025,
+              "write": 0
+            }
+          }
+        },
+        "mistral-5-nano": {
+          "modelID": "mistral/mistral-5-nano",
+          "name": "Mistral 5 Nano (Command Code)",
+{% if opencode_zdr | bool %}
+          "headers": {
+            "x-cmd-zdr": "1"
+          },
+{% endif %}
+          "settings": {
+            "reasoningEffort": "high"
+          },
+          "capabilities": {
+            "tools": true,
+            "input": ["text", "image"],
+            "output": ["text"],
+            "reasoning": {
+              "supported": true,
+              "effort": ["low", "high", "max"]
+            }
+          },
+          "limit": {
+            "context": 1048576,
+            "output": 262144
+          },
+          "cost": {
+            "input": 0.105,
+            "output": 0.3,
+            "cache": {
+              "read": 0.0125,
+              "write": 0
+            }
+          }
+        },
+        "gemini-helium": {
+          "modelID": "google/gemini-helium",
+          "name": "Gemini Helium (Command Code)",
+{% if opencode_zdr | bool %}
+          "headers": {
+            "x-cmd-zdr": "1"
+          },
+{% endif %}
+          "settings": {
+            "reasoningEffort": "high"
+          },
+          "capabilities": {
+            "tools": true,
+            "input": ["text", "image"],
+            "output": ["text"],
+            "reasoning": {
+              "supported": true,
+              "effort": ["minimal", "low", "medium", "high", "xhigh"]
+            }
+          },
+          "limit": {
+            "context": 1048576,
+            "output": 65536
+          },
+          "cost": {
+            "input": 1.5,
+            "output": 7.5,
+            "cache": {
+              "read": 0.075,
               "write": 0
             }
           }

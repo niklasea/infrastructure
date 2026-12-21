@@ -1,0 +1,23 @@
+--- a/dist/chunk-xxy9y228.js
++++ b/dist/chunk-xxy9y228.js
+@@ -1008,7 +1008,19 @@
+       models.unshift(primary);
+     return models;
+   };
+-  const chain = (agent) => configuredChain(agent).filter(available);
++  const chain = (agent) => {
++    const models = configuredChain(agent);
++    const free = models.flatMap((model) => {
++      const { providerID, id, variant } = parseModelRef2(model);
++      if (providerID !== "command-code" || !inventory)
++        return [];
++      const freeVariants = inventory.get(`opencode/${id}-free`);
++      if (!freeVariants)
++        return [];
++      return [modelName2(parseModelRef2(variant && freeVariants.has(variant) ? `opencode/${id}-free#${variant}` : `opencode/${id}-free`))];
++    });
++    return [...new Set([...models, ...free])].filter(available);
++  };
+   const clearTimer = (state) => {
+     clearTimeout(state.timer);
+     state.timer = undefined;

@@ -6,6 +6,7 @@ FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809
 
 COPY opencode-runtime-fallback-rate-limit.patch /tmp/opencode-runtime-fallback-rate-limit.patch
 COPY opencode-runtime-fallback-compaction-child.patch /tmp/opencode-runtime-fallback-compaction-child.patch
+COPY opencode-runtime-fallback-free-equivalents.patch /tmp/opencode-runtime-fallback-free-equivalents.patch
 
 # Patch the fallback plugin's V2 runtime so rate-limit errors stay on OpenCode's
 # native same-model retry instead of switching models, while other fallback
@@ -17,12 +18,16 @@ COPY opencode-runtime-fallback-compaction-child.patch /tmp/opencode-runtime-fall
 # finished children back to the parent and wakes it, causing an auto-compaction
 # loop on failure. Keep the host's default location so workspace-backed
 # sessions keep their workspaceID.
+# The free-equivalents patch appends each Command Code entry's OpenCode
+# '-free' twin after all paid entries when the runtime inventory offers one,
+# so free offers are used without listing them explicitly.
 # hadolint ignore=DL3018
 RUN apk add --no-cache patch \
   && npm install --omit=dev --ignore-scripts --legacy-peer-deps --prefix /fallback-plugin opencode-runtime-fallback@0.3.1 \
   && patch --batch -p1 -d /fallback-plugin/node_modules/opencode-runtime-fallback -i /tmp/opencode-runtime-fallback-rate-limit.patch \
   && patch --batch -p1 -d /fallback-plugin/node_modules/opencode-runtime-fallback -i /tmp/opencode-runtime-fallback-compaction-child.patch \
-  && rm /tmp/opencode-runtime-fallback-rate-limit.patch /tmp/opencode-runtime-fallback-compaction-child.patch
+  && patch --batch -p1 -d /fallback-plugin/node_modules/opencode-runtime-fallback -i /tmp/opencode-runtime-fallback-free-equivalents.patch \
+  && rm /tmp/opencode-runtime-fallback-rate-limit.patch /tmp/opencode-runtime-fallback-compaction-child.patch /tmp/opencode-runtime-fallback-free-equivalents.patch
 
 FROM ghcr.io/anomalyco/opencode:${OPENCODE_BASE_VERSION}
 

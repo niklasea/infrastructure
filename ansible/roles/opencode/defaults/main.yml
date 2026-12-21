@@ -67,25 +67,35 @@ opencode_shell: /usr/local/bin/opencode-shell
 # API is the last-resort fallback. The root `model` cannot retain a #variant, so
 # primary agents carry their effort in the model reference and the TUI displays
 # that variant.
-opencode_orchestrator_model: command-code/minimax-m4
-opencode_orchestrator_effort: high
+opencode_orchestrator_model: command-code/mistral-5-flash
+opencode_orchestrator_effort: max
 opencode_implementer_model: command-code/deepseek-v4.1-flash
 opencode_implementer_effort: high
 opencode_explore_effort: low
 # The lane finds the defects, so it runs on a different model family than the
 # implementer that wrote the code; the refuter and fixer use the implementer model.
-opencode_review_lane_model: command-code/muse-ember-1-1
+opencode_review_lane_model: command-code/muse-ember-1.1
 opencode_review_lane_effort: high
+# Each fallback list is a complete preference order starting with the role's
+# default model, so a manually selected model still falls back to the
+# workhorses in order. Command Code models come before the direct DeepSeek
+# API, which stays last; equivalent OpenCode free models are added by the
+# patched plugin instead of being listed here.
 opencode_orchestrator_fallback_models:
-  - command-code/qwen4-max#high
-  - deepseek/deepseek-flash
+  - command-code/mistral-5-flash#max
+  - command-code/muse-ember-1.1#max
+  - command-code/deepseek-v4.1-flash#max
+  - deepseek/deepseek-flash#max
 opencode_implementer_fallback_models:
-  - opencode/deepseek-v4.1-flash-free
-  - deepseek/deepseek-flash
-# The image patches this plugin so a rate limit does not switch models.
+  - command-code/deepseek-v4.1-flash#high
+  - command-code/muse-ember-1.1#high
+  - command-code/mistral-5-flash#high
+  - command-code/mistral-5-nano#high
+  - deepseek/deepseek-flash#high
+# The image patches this plugin so a rate limit does not switch models and
+# so Command Code entries expand to available OpenCode free equivalents.
 opencode_fallback_plugin: /usr/local/lib/opencode/fallback-plugin/node_modules/opencode-runtime-fallback
-# Request zero data retention on M4, Qwen, GLM and Claude. DeepSeek stays
-# non-ZDR so ZDR metering does not replace its boosted allowance with the default one.
+# Request zero data retention on all Command Code models.
 opencode_zdr: true
 opencode_default_agent: plan
 # OpenCode's Parallel provider uses keyless mode when no key is configured.
