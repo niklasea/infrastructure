@@ -74,7 +74,7 @@ opencode_implementer_effort: high
 opencode_explore_effort: low
 # The lane finds the defects, so it runs on a different model family than the
 # implementer that wrote the code; the refuter and fixer use the implementer model.
-opencode_review_lane_model: command-code/muse-ember-1-1
+opencode_review_lane_model: command-code/muse-ember-1.1
 opencode_review_lane_effort: high
 # Each fallback list is a complete preference order starting with the role's
 # default model, so a manually selected model still falls back to the
@@ -83,12 +83,12 @@ opencode_review_lane_effort: high
 # patched plugin instead of being listed here.
 opencode_orchestrator_fallback_models:
   - command-code/mistral-5-flash#max
-  - command-code/muse-ember-1-1#max
+  - command-code/muse-ember-1.1#max
   - command-code/deepseek-v4.1-flash#max
   - deepseek/deepseek-flash#max
 opencode_implementer_fallback_models:
   - command-code/deepseek-v4.1-flash#high
-  - command-code/muse-ember-1-1#high
+  - command-code/muse-ember-1.1#high
   - command-code/mistral-5-flash#high
   - command-code/mistral-5-nano#high
   - deepseek/deepseek-flash#high
