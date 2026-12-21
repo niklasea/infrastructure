@@ -89,7 +89,7 @@ opencode_orchestrator_fallback_models:
 opencode_implementer_fallback_models:
   - command-code/deepseek-v4.1-flash#high
   - command-code/muse-ember-1-1#high
-  - command-code/mistral-5-flash#max
+  - command-code/mistral-5-flash#high
   - command-code/mistral-5-nano#high
   - deepseek/deepseek-flash
 # The image patches this plugin so a rate limit does not switch models and
