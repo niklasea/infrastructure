@@ -1,5 +1,2 @@
 ---
-# NetBird manages DNS so the private monitoring overlay zone resolves on the
-# DNS servers too. Existing DNS peers that previously ran with DNS disabled
-# need the one-time manual reconnect documented in docs/monitoring.md.
 netbird_peer_disable_dns: false
