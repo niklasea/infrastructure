@@ -54,6 +54,35 @@ services:
     ports:
       - "127.0.0.1:{{ monitoring_alertmanager_port }}:9093"
 
+  pve-exporter:
+    image: "{{ monitoring_pve_exporter_image }}"
+    restart: unless-stopped
+    command:
+      - --web.listen-address=0.0.0.0:9221
+      - --log.level=warning
+      - --no-collector.config
+      - --no-collector.qdevice
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          cpus: "{{ monitoring_pve_exporter_cpus }}"
+          memory: "{{ monitoring_pve_exporter_memory_limit }}"
+    environment:
+      PVE_USER: "{{ monitoring_proxmox_pve_exporter.user }}"
+      PVE_TOKEN_NAME: "{{ monitoring_proxmox_pve_exporter.token_id }}"
+      PVE_TOKEN_VALUE_FILE: /run/secrets/pve_exporter_token_secret
+      PVE_MODULE: default
+      PVE_VERIFY_SSL: "true"
+      REQUESTS_CA_BUNDLE: /etc/pve-exporter/ca.crt
+    secrets:
+      - pve_exporter_token_secret
+    volumes:
+      - "{{ monitoring_compose_dir }}/pve-exporter/ca.crt:/etc/pve-exporter/ca.crt:ro"
+
   grafana:
     image: "{{ monitoring_grafana_image }}"
     restart: unless-stopped
@@ -89,3 +118,5 @@ secrets:
     file: "{{ monitoring_compose_dir }}/secrets/alertmanager_smtp_password"
   grafana_admin_password:
     file: "{{ monitoring_compose_dir }}/secrets/grafana_admin_password"
+  pve_exporter_token_secret:
+    file: "{{ monitoring_compose_dir }}/secrets/pve_exporter_token_secret"

@@ -20,3 +20,11 @@ monitoring_alertmanager_smtp:
 monitoring_grafana_admin_password: "{{ vault_monitoring.grafana_admin_password }}"
 monitoring_grafana_secret_key: "{{ vault_monitoring.grafana_secret_key }}"
 monitoring_remote_write_password: "{{ vault_monitoring.remote_write_password }}"
+
+monitoring_proxmox_pve_exporter:
+  url: "{{ vault_proxmox_pve_exporter.url }}"
+  user: "{{ vault_proxmox_pve_exporter.user }}"
+  token_id: "{{ vault_proxmox_pve_exporter.token_id }}"
+  token_secret: "{{ vault_proxmox_pve_exporter.token_secret }}"
+  ca_certificate: "{{ vault_proxmox_pve_exporter.ca_certificate }}"
+monitoring_proxmox_pve_exporter_target: "{{ monitoring_proxmox_pve_exporter.url | urlsplit('netloc') }}"

@@ -4,9 +4,11 @@ monitoring_compose_dir: "{{ docker_compose_dir }}/monitoring"
 monitoring_prometheus_version: "3.17.0"
 monitoring_alertmanager_version: "0.35.1"
 monitoring_grafana_version: "13.4.1"
+monitoring_pve_exporter_version: "3.12.0"
 monitoring_prometheus_image: "prom/prometheus:v{{ monitoring_prometheus_version }}"
 monitoring_alertmanager_image: "prom/alertmanager:v{{ monitoring_alertmanager_version }}"
 monitoring_grafana_image: "grafana/grafana:{{ monitoring_grafana_version }}"
+monitoring_pve_exporter_image: "prompve/prometheus-pve-exporter:{{ monitoring_pve_exporter_version }}"
 
 monitoring_prometheus_retention: 30d
 monitoring_prometheus_retention_size: 10GB
@@ -27,3 +29,5 @@ monitoring_alertmanager_cpus: "0.5"
 monitoring_alertmanager_memory_limit: 256M
 monitoring_grafana_cpus: "0.5"
 monitoring_grafana_memory_limit: 512M
+monitoring_pve_exporter_cpus: "0.25"
+monitoring_pve_exporter_memory_limit: 128M

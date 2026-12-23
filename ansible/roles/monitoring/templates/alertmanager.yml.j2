@@ -57,3 +57,15 @@ inhibit_rules:
       - 'alertname!="HostTelemetryMissing"'
     equal:
       - host
+  - source_matchers:
+      - 'alertname="ProxmoxStorageSpaceCritical"'
+    target_matchers:
+      - 'alertname="ProxmoxStorageSpaceLowWarning"'
+    equal:
+      - id
+  - source_matchers:
+      - 'alertname="ProxmoxCriticalGuestBackupNotCovered"'
+    target_matchers:
+      - 'alertname="ProxmoxBackupNotCovered"'
+    equal:
+      - id
