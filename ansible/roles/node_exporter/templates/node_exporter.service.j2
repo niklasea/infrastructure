@@ -1,0 +1,25 @@
+[Unit]
+Description=Prometheus Node Exporter
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=node_exporter
+Group=node_exporter
+ExecStart=/usr/local/bin/node_exporter \
+    --web.listen-address="{{ node_exporter_listen_address }}" \
+    --collector.systemd \
+    --collector.systemd.unit-include="{{ node_exporter_systemd_unit_include }}" \
+    --collector.textfile.directory="{{ node_exporter_textfile_directory }}" \
+    --collector.filesystem.mount-points-exclude="{{ node_exporter_filesystem_mount_points_exclude }}" \
+    --collector.filesystem.fs-types-exclude="{{ node_exporter_filesystem_fs_types_exclude }}" \
+    --collector.netdev.device-exclude="{{ node_exporter_netdev_device_exclude }}"
+Restart=on-failure
+RestartSec=5s
+NoNewPrivileges=true
+PrivateTmp=true
+SyslogIdentifier=node_exporter
+
+[Install]
+WantedBy=multi-user.target

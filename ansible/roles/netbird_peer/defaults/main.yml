@@ -2,3 +2,7 @@
 netbird_peer_version: "0.83.2"
 netbird_peer_disable_dns: false
 netbird_peer_dns_resolver_address: ""
+# Tracks the last DNS-management setting applied by this role. `netbird up`
+# returns "Already connected" and ignores its flags on a connected daemon, so
+# changed flags require a short down/up cycle.
+netbird_peer_disable_dns_state_file: /var/lib/netbird-peer-disable-dns

@@ -1,0 +1,29 @@
+---
+monitoring_compose_dir: "{{ docker_compose_dir }}/monitoring"
+
+monitoring_prometheus_version: "3.17.0"
+monitoring_alertmanager_version: "0.35.1"
+monitoring_grafana_version: "13.4.1"
+monitoring_prometheus_image: "prom/prometheus:v{{ monitoring_prometheus_version }}"
+monitoring_alertmanager_image: "prom/alertmanager:v{{ monitoring_alertmanager_version }}"
+monitoring_grafana_image: "grafana/grafana:{{ monitoring_grafana_version }}"
+
+monitoring_prometheus_retention: 30d
+monitoring_prometheus_retention_size: 10GB
+# Accept remote-write samples slightly out of order (for example after a
+# short host/agent outage) for this window.
+monitoring_prometheus_out_of_order_time_window: 20m
+
+# Host-telemetry absence rules are rendered from the Ansible inventory on
+# every deploy. A host alerts when no Alloy `up` series has arrived for the
+# lookback window, sustained for the configured duration.
+monitoring_absence_window: 3m
+monitoring_absence_for: 2m
+
+monitoring_grafana_admin_user: admin
+monitoring_prometheus_cpus: "1.0"
+monitoring_prometheus_memory_limit: 1G
+monitoring_alertmanager_cpus: "0.5"
+monitoring_alertmanager_memory_limit: 256M
+monitoring_grafana_cpus: "0.5"
+monitoring_grafana_memory_limit: 512M
