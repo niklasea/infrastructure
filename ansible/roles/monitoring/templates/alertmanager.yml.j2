@@ -57,3 +57,23 @@ inhibit_rules:
       - 'alertname!="HostTelemetryMissing"'
     equal:
       - host
+  - source_matchers:
+      - 'alertname="HostSystemdUnitFailed"'
+      - 'name=~"docker[.]service|containerd[.]service"'
+    target_matchers:
+      - 'alertname=~"DockerDaemonMetricsDown|DockerContainerMetricsMissing|TelegrafDockerInputErrors"'
+    equal:
+      - host
+  - source_matchers:
+      - 'alertname=~"DockerDaemonMetricsDown|TelegrafDown"'
+    target_matchers:
+      - 'alertname=~"DockerContainerMetricsMissing|TelegrafDockerInputErrors"'
+    equal:
+      - host
+  - source_matchers:
+      - 'alertname="DockerContainerNotRunning"'
+    target_matchers:
+      - 'alertname="DockerContainerUnhealthy"'
+    equal:
+      - host
+      - container_name

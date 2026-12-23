@@ -8,6 +8,12 @@ services:
       - NET_ADMIN
     security_opt:
       - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "wg", "show", "{{ wireguard_interface_name }}"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
     deploy:
       resources:
         limits:

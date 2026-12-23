@@ -4,6 +4,12 @@ services:
     image: gitea/gitea:{{ gitea_version }}
     restart: unless-stopped
     cpu_shares: 16
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--show-error", "http://127.0.0.1:3000/api/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
     deploy:
       resources:
         limits:

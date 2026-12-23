@@ -91,6 +91,44 @@ prometheus.scrape "alloy" {
   forward_to = [prometheus.remote_write.monitoring.receiver]
 }
 
+prometheus.scrape "docker_daemon" {
+  targets = [
+    {
+      "__address__" = {{ monitoring_agent_docker_daemon_address | to_json }},
+      "instance" = {{ inventory_hostname | to_json }},
+      "host" = {{ inventory_hostname | to_json }},
+      "job" = "docker_daemon",
+      "role" = {{ role_label | to_json }},
+{% if zone_label %}
+      "zone" = {{ zone_label | to_json }},
+{% endif %}
+    },
+  ]
+  job_name = "docker_daemon"
+  scrape_interval = {{ monitoring_agent_scrape_interval | to_json }}
+  scrape_timeout = {{ monitoring_agent_scrape_timeout | to_json }}
+  forward_to = [prometheus.remote_write.monitoring.receiver]
+}
+
+prometheus.scrape "telegraf" {
+  targets = [
+    {
+      "__address__" = {{ monitoring_agent_telegraf_address | to_json }},
+      "instance" = {{ inventory_hostname | to_json }},
+      "host" = {{ inventory_hostname | to_json }},
+      "job" = "telegraf",
+      "role" = {{ role_label | to_json }},
+{% if zone_label %}
+      "zone" = {{ zone_label | to_json }},
+{% endif %}
+    },
+  ]
+  job_name = "telegraf"
+  scrape_interval = {{ monitoring_agent_scrape_interval | to_json }}
+  scrape_timeout = {{ monitoring_agent_scrape_timeout | to_json }}
+  forward_to = [prometheus.remote_write.monitoring.receiver]
+}
+
 prometheus.remote_write "monitoring" {
   endpoint {
     url = {{ monitoring_agent_remote_write_url | to_json }}
