@@ -1,5 +1,4 @@
 ---
-monitoring_docker_enabled: false
 monitoring_docker_metrics_port: 9323
 monitoring_docker_telegraf_port: 9273
 monitoring_prometheus_port: 9090

@@ -10,12 +10,6 @@
 {% set _ = monitored_hosts.append(host) %}
 {% endif %}
 {% endfor %}
-{% set docker_hosts = [] %}
-{% for host in monitored_hosts %}
-{% if hostvars[host].get('monitoring_docker_enabled', false) | bool %}
-{% set _ = docker_hosts.append(host) %}
-{% endif %}
-{% endfor %}
 groups:
   - name: host-telemetry-absence
 {% if monitored_hosts %}
@@ -30,10 +24,16 @@ groups:
         annotations:
           summary: {{ ("Host telemetry missing for " ~ host) | to_json }}
           description: {{ ("No Alloy telemetry has been received from " ~ host ~ " within the last " ~ monitoring_absence_window ~ "; the host may be down, off the NetBird overlay, or its agent stopped.") | to_json }}
-{% endfor %}
-{% for host in docker_hosts %}
       - alert: DockerContainerMetricsMissing
-        expr: absent_over_time(docker_n_containers{job="telegraf",host={{ host | to_json }}}[{{ monitoring_absence_window }}]) == 1
+        expr: >-
+          absent_over_time(docker_n_containers{
+            job="telegraf",host={{ host | to_json }}
+          }[{{ monitoring_absence_window }}]) == 1
+          and on(host) max by (host) (
+            node_systemd_unit_state{
+              job="node",host={{ host | to_json }},name="docker.service"
+            } >= 0
+          )
         for: {{ monitoring_absence_for }}
         labels:
           severity: critical

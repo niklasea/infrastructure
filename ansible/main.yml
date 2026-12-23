@@ -18,22 +18,6 @@
           - { chain: FORWARD, policy: DROP }
     - ansible.builtin.import_role:
         name: smb_mount
-    - name: Configure Docker for monitored Docker hosts
-      ansible.builtin.include_role:
-        name: docker
-      when:
-        - monitoring_docker_enabled | default(false) | bool
-        - inventory_hostname not in groups.get('role_netbird', [])
-        - inventory_hostname not in groups.get('role_infrastructure_bootstrap', [])
-        - inventory_hostname not in groups.get('role_zone_guest', [])
-    - name: Configure Docker monitoring for monitored Docker hosts
-      ansible.builtin.include_role:
-        name: monitoring_docker
-      when:
-        - monitoring_docker_enabled | default(false) | bool
-        - inventory_hostname not in groups.get('role_netbird', [])
-        - inventory_hostname not in groups.get('role_infrastructure_bootstrap', [])
-        - inventory_hostname not in groups.get('role_zone_guest', [])
     - ansible.builtin.import_role:
         name: monitoring_agent
 

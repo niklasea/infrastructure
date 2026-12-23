@@ -50,3 +50,7 @@
     state: present
     special_time: daily
     job: docker system prune -f
+
+- name: Configure Docker monitoring
+  ansible.builtin.import_role:
+    name: monitoring_docker
