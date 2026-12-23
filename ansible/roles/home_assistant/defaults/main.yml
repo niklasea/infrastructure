@@ -39,16 +39,24 @@ home_assistant_battery_devices:
 home_assistant_ac:
   downstairs:
     name: Downstairs AC
-    entity: "{{ home_assistant_entity_ids.ac_downstairs }}"
+    entity: climate.downstairs_ac
+    source_entity: "{{ home_assistant_entity_ids.ac_downstairs }}"
     temperature: 27
     fan_mode: medium
     swing_mode: "vertical"
   upstairs:
     name: Upstairs AC
-    entity: "{{ home_assistant_entity_ids.ac_upstairs }}"
+    entity: climate.upstairs_ac
+    source_entity: "{{ home_assistant_entity_ids.ac_upstairs }}"
     temperature: 25
     fan_mode: quiet
     swing_mode: "off"
+
+# Extra attempts after the initial AC command, and seconds between attempts.
+# Daikin IR commands carry the complete AC state and are idempotent, so
+# resending the current state is safe.
+home_assistant_ac_retries: 2
+home_assistant_ac_retry_delay: 1
 
 # Paths relative to files/ or templates/ and the config directory. Blueprint
 # sources keep a .blueprint suffix because their !input tags are not valid YAML,
