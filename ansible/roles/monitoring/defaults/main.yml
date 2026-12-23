@@ -17,7 +17,7 @@ monitoring_prometheus_out_of_order_time_window: 20m
 # Host-telemetry absence rules are rendered from the Ansible inventory on
 # every deploy. A host alerts when no Alloy `up` series has arrived for the
 # lookback window, sustained for the configured duration.
-monitoring_absence_window: 3m
+monitoring_absence_window: 15m
 monitoring_absence_for: 2m
 
 monitoring_grafana_admin_user: admin
