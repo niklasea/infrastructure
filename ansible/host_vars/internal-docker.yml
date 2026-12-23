@@ -1,4 +1,6 @@
 ---
+monitoring_docker_enabled: true
+
 # Only NetBird overlay clients may reach OpenCode.
 opencode_allowed_network: 100.64.0.0/10
 opencode_port: 49374

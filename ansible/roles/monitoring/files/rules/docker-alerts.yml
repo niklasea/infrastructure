@@ -1,0 +1,79 @@
+---
+groups:
+  - name: docker-alerts
+    rules:
+      - alert: DockerDaemonMetricsDown
+        expr: up{job="docker_daemon"} == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Docker daemon metrics on {{ $labels.host }} are unreachable"
+          description: >-
+            Alloy on {{ $labels.host }} cannot scrape Docker daemon metrics
+            ({{ $labels.instance }}) for 5 minutes.
+
+      - alert: TelegrafDown
+        expr: up{job="telegraf"} == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Telegraf on {{ $labels.host }} is unreachable"
+          description: >-
+            Alloy on {{ $labels.host }} cannot scrape Telegraf Docker
+            container metrics ({{ $labels.instance }}) for 5 minutes.
+
+      - alert: DockerContainerUnhealthy
+        expr: >-
+          max by (job, host, instance, role, zone, container_name,
+          container_image, container_status, health_status,
+          com_docker_compose_project, com_docker_compose_service) (
+            docker_container_health_failing_streak{
+              job="telegraf",health_status="unhealthy",
+              container_status="running"
+            } > 0
+          )
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Container {{ $labels.container_name }} is unhealthy on {{ $labels.host }}"
+          description: >-
+            Container {{ $labels.container_name }} on {{ $labels.host }} is
+            reporting an unhealthy Docker healthcheck for 2 minutes.
+
+      # Keep this list to reviewed core services. Adjust the service allowlist
+      # deliberately when adding a critical compose service.
+      - alert: DockerContainerNotRunning
+        expr: >-
+          docker_container_status_pid{job="telegraf",
+          container_status=~"restarting|exited|dead",
+          com_docker_compose_service=~"^(alertmanager|blocky|caddy|database|gitea|grafana|homeassistant|immich-machine-learning|immich-server|inadyn|jellyfin|omada|opencode|prometheus|redis|vaultwarden|wireguard)$"} >= 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Container {{ $labels.container_name }} is not running on {{ $labels.host }}"
+          description: >-
+            Compose service {{ $labels.com_docker_compose_service }} (container
+            {{ $labels.container_name }}) on {{ $labels.host }} has status
+            {{ $labels.container_status }} for 2 minutes.
+
+      - alert: TelegrafDockerInputErrors
+        expr: >-
+          max by (job, host, instance, role, zone, input) (
+            increase(internal_gather_gather_errors{
+              job="telegraf",input="docker"}[15m]) > 0
+            or
+            increase(internal_gather_startup_errors{
+              job="telegraf",input="docker"}[15m]) > 0
+          )
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Telegraf Docker input errors on {{ $labels.host }}"
+          description: >-
+            Telegraf's Docker input on {{ $labels.host }} reported gather or
+            startup errors in the last 15 minutes.

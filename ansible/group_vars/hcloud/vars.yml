@@ -1,4 +1,5 @@
 ---
+monitoring_docker_enabled: true
 netbird_peer_disable_dns: false
 netbird_peer_dns_resolver_address: "127.0.0.1:53"
 dns_server_conditional_forwarding: []
