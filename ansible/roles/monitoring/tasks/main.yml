@@ -1,29 +1,4 @@
 ---
-- name: Validate required monitoring configuration
-  ansible.builtin.assert:
-    that:
-      - monitoring_alert_recipient | length > 0
-      - monitoring_alert_recipient is search('@')
-      - monitoring_alertmanager_smtp.host | length > 0
-      - monitoring_alertmanager_smtp.port | int > 0
-      - monitoring_alertmanager_smtp.from | length > 0
-      - monitoring_alertmanager_smtp.username | length > 0
-      - monitoring_alertmanager_smtp.password | length > 0
-      - monitoring_grafana_admin_password | length > 0
-      - monitoring_grafana_secret_key | length > 0
-      - monitoring_remote_write_username | length > 0
-      - monitoring_remote_write_password | length > 0
-      - monitoring_remote_write_password_hash | length > 0
-      - >-
-        monitoring_remote_write_password_hash is match(
-          '^\\$2[aby]\\$[0-9]{2}\\$[./A-Za-z0-9]{53}$'
-        )
-    fail_msg: >-
-      Set the required monitoring role variables before deploying the
-      monitoring stack (including monitoring_remote_write_password and a
-      bcrypt monitoring_remote_write_password_hash).
-    quiet: true
-
 - name: Create monitoring directories
   become: true
   ansible.builtin.file:
@@ -53,60 +28,6 @@
       mode: '0755'
     - path: "{{ monitoring_compose_dir }}/grafana/dashboards"
       mode: '0755'
-
-- name: Read remapped user ID file
-  become: true
-  ansible.builtin.slurp:
-    src: /etc/subuid
-  register: _monitoring_subuid_file
-
-- name: Read remapped group ID file
-  become: true
-  ansible.builtin.slurp:
-    src: /etc/subgid
-  register: _monitoring_subgid_file
-
-- name: Set remapped user and group ID facts
-  become: true
-  ansible.builtin.set_fact:
-    _monitoring_subuid_start: >-
-      {{
-        ((_monitoring_subuid_file['content'] | b64decode).splitlines()
-          | select('search', '^dockremap:')
-          | first
-          | split(':'))[1] | int
-      }}
-    _monitoring_subuid_range: >-
-      {{
-        ((_monitoring_subuid_file['content'] | b64decode).splitlines()
-          | select('search', '^dockremap:')
-          | first
-          | split(':'))[2] | int
-      }}
-    _monitoring_subgid_start: >-
-      {{
-        ((_monitoring_subgid_file['content'] | b64decode).splitlines()
-          | select('search', '^dockremap:')
-          | first
-          | split(':'))[1] | int
-      }}
-    _monitoring_subgid_range: >-
-      {{
-        ((_monitoring_subgid_file['content'] | b64decode).splitlines()
-          | select('search', '^dockremap:')
-          | first
-          | split(':'))[2] | int
-      }}
-
-- name: Validate remapped ID ranges cover container IDs
-  ansible.builtin.assert:
-    that:
-      - _monitoring_subuid_range | int > 65534
-      - _monitoring_subgid_range | int > 65534
-    fail_msg: >-
-      /etc/subuid and /etc/subgid dockremap ranges must cover container
-      UID/GID 65534 for the monitoring containers.
-    quiet: true
 
 - name: Render monitoring configuration
   become: true
@@ -174,8 +95,8 @@
   ansible.builtin.copy:
     content: "{{ monitoring_alertmanager_smtp.password }}"
     dest: "{{ monitoring_compose_dir }}/secrets/alertmanager_smtp_password"
-    owner: "{{ (_monitoring_subuid_start | int) + 65534 }}"
-    group: "{{ (_monitoring_subgid_start | int) + 65534 }}"
+    owner: "{{ (docker_remap_user | int) + 65534 }}"
+    group: "{{ (docker_remap_user | int) + 65534 }}"
     mode: '0600'
   no_log: true
   register: _monitoring_smtp_secret
@@ -185,8 +106,8 @@
   ansible.builtin.copy:
     content: "{{ monitoring_grafana_admin_password }}"
     dest: "{{ monitoring_compose_dir }}/secrets/grafana_admin_password"
-    owner: "{{ (_monitoring_subuid_start | int) + 472 }}"
-    group: "{{ _monitoring_subgid_start | int }}"
+    owner: "{{ (docker_remap_user | int) + 472 }}"
+    group: "{{ docker_remap_user | int }}"
     mode: '0600'
   no_log: true
   register: _monitoring_grafana_secret

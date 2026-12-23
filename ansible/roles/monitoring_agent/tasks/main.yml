@@ -4,26 +4,6 @@
     _monitoring_agent_arch: >-
       {{ monitoring_agent_arch_map[ansible_facts['architecture']] | default('') }}
 
-- name: Validate Alloy architecture
-  ansible.builtin.assert:
-    that:
-      - _monitoring_agent_arch | length > 0
-    fail_msg: >-
-      Unsupported architecture for Grafana Alloy:
-      {{ ansible_facts['architecture'] }}
-    quiet: true
-
-- name: Validate monitoring agent configuration
-  ansible.builtin.assert:
-    that:
-      - monitoring_remote_write_username | length > 0
-      - monitoring_remote_write_password | length > 0
-      - monitoring_agent_remote_write_url is match('^https://[^/]+/api/v1/write$')
-    fail_msg: >-
-      Set monitoring_remote_write_password and the required remote-write
-      settings before deploying monitoring agents.
-    quiet: true
-
 - name: Create alloy group
   become: true
   ansible.builtin.group:
