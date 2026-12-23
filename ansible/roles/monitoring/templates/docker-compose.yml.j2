@@ -54,6 +54,26 @@ services:
     ports:
       - "127.0.0.1:{{ monitoring_alertmanager_port }}:9093"
 
+  loki:
+    image: "{{ monitoring_loki_image }}"
+    restart: unless-stopped
+    command:
+      - -config.file=/etc/loki/config.yml
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          cpus: "{{ monitoring_loki_cpus }}"
+          memory: "{{ monitoring_loki_memory_limit }}"
+    volumes:
+      - "{{ monitoring_compose_dir }}/loki/config.yml:/etc/loki/config.yml:ro"
+      - loki_data:/loki
+    ports:
+      - "127.0.0.1:{{ monitoring_loki_port }}:3100"
+
   grafana:
     image: "{{ monitoring_grafana_image }}"
     restart: unless-stopped
@@ -83,6 +103,7 @@ volumes:
   prometheus_data:
   alertmanager_data:
   grafana_data:
+  loki_data:
 
 secrets:
   alertmanager_smtp_password:

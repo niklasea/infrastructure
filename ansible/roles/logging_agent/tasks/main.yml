@@ -1,0 +1,114 @@
+---
+- name: Create Alloy logging agent directories
+  become: true
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - path: "{{ logging_agent_config_dir }}"
+      mode: '0750'
+    - path: "{{ logging_agent_data_dir }}"
+      mode: '0750'
+
+- name: Write Alloy Loki push password
+  become: true
+  ansible.builtin.copy:
+    content: "{{ monitoring_remote_write_password }}"
+    dest: "{{ logging_agent_password_file }}"
+    owner: root
+    group: root
+    mode: '0600'
+  no_log: true
+  register: _logging_agent_password
+  notify: Restart alloy-logs
+
+- name: Initialize Docker log collection targets
+  ansible.builtin.set_fact:
+    _logging_agent_docker_targets: []
+
+- name: Check Docker container log directory
+  become: true
+  ansible.builtin.stat:
+    path: /var/lib/docker/containers
+  register: _logging_agent_docker_containers_dir
+
+- name: List Docker containers
+  become: true
+  ansible.builtin.command:
+    cmd: docker ps -aq --no-trunc
+  register: _logging_agent_docker_ps
+  changed_when: false
+  when: _logging_agent_docker_containers_dir.stat.exists
+
+- name: Inspect Docker containers
+  become: true
+  ansible.builtin.command:
+    argv: "{{ ['docker', 'inspect'] + _logging_agent_docker_ps.stdout_lines }}"
+  register: _logging_agent_docker_inspect
+  changed_when: false
+  when:
+    - _logging_agent_docker_containers_dir.stat.exists
+    - _logging_agent_docker_ps.stdout_lines | default([]) | length > 0
+
+- name: Build Docker log collection targets
+  ansible.builtin.set_fact:
+    _logging_agent_docker_targets: >-
+      {%- set targets = [] -%}
+      {%- if _logging_agent_docker_inspect is defined and
+            _logging_agent_docker_inspect.stdout is defined and
+            _logging_agent_docker_inspect.stdout | length > 0 -%}
+      {%- for container in (_logging_agent_docker_inspect.stdout | from_json) -%}
+      {%- set log_path = container.get('LogPath', '') -%}
+      {%- if log_path is match('^/var/lib/docker/containers/[0-9a-f]{64}/[0-9a-f]{64}-json\\.log$') -%}
+      {%- set container_config = container.get('Config') or {} -%}
+      {%- set labels = container_config.get('Labels') or {} -%}
+      {%- set service = labels.get('com.docker.compose.service') or 'unknown' -%}
+      {%- set _ = targets.append({
+            '__path__': log_path,
+            'host': inventory_hostname,
+            'source': 'docker',
+            'service': service,
+          }) -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {%- endif -%}
+      {{ targets | sort(attribute='__path__') }}
+  when: _logging_agent_docker_containers_dir.stat.exists
+
+- name: Render Alloy logging configuration and systemd service
+  become: true
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    owner: "{{ item.owner }}"
+    group: "{{ item.group }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - src: config.alloy.j2
+      dest: "{{ logging_agent_config_file }}"
+      owner: root
+      group: root
+      mode: '0640'
+      no_log: true
+    - src: alloy-logs.service.j2
+      dest: /etc/systemd/system/alloy-logs.service
+      owner: root
+      group: root
+      mode: '0644'
+      no_log: false
+  loop_control:
+    label: "{{ item.dest }}"
+  no_log: "{{ item.no_log | default(false) }}"
+  register: _logging_agent_templates
+  notify: Restart alloy-logs
+
+- name: Start Grafana Alloy logging agent
+  become: true
+  ansible.builtin.systemd_service:
+    name: alloy-logs
+    enabled: true
+    state: started
+    daemon_reload: "{{ _logging_agent_templates is changed }}"

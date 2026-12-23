@@ -147,3 +147,9 @@
           - { port: '8080', proto: 'tcp', comment: 'Remote control' }
     - ansible.builtin.import_role:
         name: wireguard
+
+- name: Configure host logging agents
+  hosts: all,!vyos,!localhost,!role_netbird,!role_infrastructure_bootstrap,!role_zone_guest
+  tasks:
+    - ansible.builtin.import_role:
+        name: logging_agent

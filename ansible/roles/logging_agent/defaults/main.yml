@@ -1,0 +1,8 @@
+---
+logging_agent_config_dir: /etc/alloy-logs
+logging_agent_config_file: "{{ logging_agent_config_dir }}/config.alloy"
+logging_agent_password_file: "{{ logging_agent_config_dir }}/loki_push_password"
+logging_agent_data_dir: /var/lib/alloy-logs
+logging_agent_http_listen_address: 127.0.0.1:12346
+logging_agent_loki_push_url: "https://{{ monitoring_remote_write_domain }}/loki/api/v1/push"
+logging_agent_journal_max_age: 1h
