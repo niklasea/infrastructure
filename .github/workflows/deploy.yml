@@ -34,6 +34,7 @@ jobs:
         uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
         with:
           tofu_version: 1.13.11
+          tofu_wrapper: false
 
       - name: OpenTofu Init
         env: &tofu_env
@@ -80,12 +81,17 @@ jobs:
       - name: OpenTofu Plan
         id: plan
         env: *tofu_env
-        run: tofu plan -no-color -input=false -out="${{ runner.temp }}/terraform.tfplan" -detailed-exitcode
+        run: |
+          set +e
+          tofu plan -no-color -input=false -out="${{ runner.temp }}/terraform.tfplan" -detailed-exitcode
+          status=$?
+          echo "exitcode=$status" >> "$GITHUB_OUTPUT"
+          exit "$status"
         continue-on-error: true # Allow exit code 2 (meaning changes exist) to continue.
 
       - name: Check OpenTofu plan status
-        # If the plan failed with a real error (exit code 1), fail the pipeline.
-        if: steps.plan.outputs.exitcode == '1'
+        # Any result other than success or changes-exist is a real error.
+        if: steps.plan.outputs.exitcode != '0' && steps.plan.outputs.exitcode != '2'
         run: exit 1
 
       - name: OpenTofu Apply
