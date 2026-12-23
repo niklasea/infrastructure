@@ -1,0 +1,11 @@
+GF_SECURITY_ADMIN_USER={{ monitoring_grafana_admin_user }}
+# Only applied when Grafana initializes an empty database; changing it later does not rotate an existing password.
+GF_SECURITY_ADMIN_PASSWORD__FILE=/run/secrets/grafana_admin_password
+GF_SERVER_ROOT_URL=https://{{ monitoring_grafana_domain }}
+GF_SERVER_DOMAIN={{ monitoring_grafana_domain }}
+GF_USERS_ALLOW_SIGN_UP=false
+GF_AUTH_ANONYMOUS_ENABLED=false
+GF_SECURITY_SECRET_KEY={{ monitoring_grafana_secret_key }}
+GF_ANALYTICS_REPORTING_ENABLED=false
+GF_ANALYTICS_CHECK_FOR_UPDATES=false
+GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES=false

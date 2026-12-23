@@ -1,0 +1,88 @@
+---
+groups:
+  - name: host-alerts
+    rules:
+      - alert: NodeExporterDown
+        expr: up{job="node"} == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Unix exporter on {{ $labels.host }} is unreachable"
+          description: >-
+            Alloy on {{ $labels.host }} cannot scrape the built-in unix
+            exporter ({{ $labels.instance }}) for 5 minutes.
+
+      - alert: AlloySelfScrapeFailed
+        expr: up{job="alloy"} == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Alloy self scrape failed on {{ $labels.host }}"
+          description: >-
+            Alloy on {{ $labels.host }} cannot scrape its local HTTP listener
+            for 5 minutes.
+
+      - alert: HostFilesystemSpaceLowWarning
+        expr: >-
+          (node_filesystem_avail_bytes{job="node",fstype!~"tmpfs|ramfs|overlay|squashfs|devtmpfs|autofs|proc|sysfs|cgroup|nsfs|iso9660"}
+          / node_filesystem_size_bytes{job="node",fstype!~"tmpfs|ramfs|overlay|squashfs|devtmpfs|autofs|proc|sysfs|cgroup|nsfs|iso9660"}) < 0.15
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Filesystem space low on {{ $labels.host }} ({{ $labels.mountpoint }})"
+          description: >-
+            Filesystem {{ $labels.mountpoint }} on {{ $labels.host }} has only
+            {{ $value | humanizePercentage }} available space.
+
+      - alert: HostFilesystemSpaceCritical
+        expr: >-
+          (node_filesystem_avail_bytes{job="node",fstype!~"tmpfs|ramfs|overlay|squashfs|devtmpfs|autofs|proc|sysfs|cgroup|nsfs|iso9660"}
+          / node_filesystem_size_bytes{job="node",fstype!~"tmpfs|ramfs|overlay|squashfs|devtmpfs|autofs|proc|sysfs|cgroup|nsfs|iso9660"}) < 0.05
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Filesystem space critical on {{ $labels.host }} ({{ $labels.mountpoint }})"
+          description: >-
+            Filesystem {{ $labels.mountpoint }} on {{ $labels.host }} has only
+            {{ $value | humanizePercentage }} available space.
+
+      - alert: HostMemoryPressureWarning
+        expr: >-
+          (node_memory_MemAvailable_bytes{job="node"}
+          / node_memory_MemTotal_bytes{job="node"}) < 0.10
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Memory pressure on {{ $labels.host }}"
+          description: >-
+            {{ $labels.host }} has only {{ $value | humanizePercentage }}
+            available memory.
+
+      - alert: HostMemoryPressureCritical
+        expr: >-
+          (node_memory_MemAvailable_bytes{job="node"}
+          / node_memory_MemTotal_bytes{job="node"}) < 0.05
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Critical memory pressure on {{ $labels.host }}"
+          description: >-
+            {{ $labels.host }} has only {{ $value | humanizePercentage }}
+            available memory.
+
+      - alert: HostSystemdUnitFailed
+        expr: >-
+          node_systemd_unit_state{job="node",state="failed",
+          name=~"^(containerd|cron|crond|docker|netbird|netfilter-persistent|qemu-guest-agent|ssh|sshd|systemd-timesyncd)[.]service$"} == 1
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Systemd unit failed on {{ $labels.host }}"
+          description: "{{ $labels.name }} is failed on {{ $labels.host }} for 5 minutes."

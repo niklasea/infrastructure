@@ -1,2 +1,2 @@
 ---
-netbird_peer_disable_dns: true
+netbird_peer_disable_dns: false

@@ -1,0 +1,67 @@
+---
+groups:
+  - name: monitoring-self-health
+    rules:
+      - alert: AlertmanagerDown
+        expr: up{job="alertmanager"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Alertmanager is unreachable"
+          description: "Prometheus cannot scrape Alertmanager for 2 minutes."
+
+      - alert: AlertmanagerNotificationFailures
+        expr: increase(alertmanager_notifications_failed_total{job="alertmanager"}[15m]) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Alertmanager notification delivery failures"
+          description: >-
+            Alertmanager failed to deliver notifications in the last 15
+            minutes.
+
+      - alert: PrometheusRuleEvaluationFailures
+        expr: increase(prometheus_rule_evaluation_failures_total{job="prometheus"}[10m]) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Prometheus rule evaluation failures"
+          description: >-
+            Prometheus failed to evaluate rules in the last 10 minutes.
+
+      - alert: PrometheusConfigReloadFailed
+        expr: prometheus_config_last_reload_successful{job="prometheus"} == 0
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Prometheus configuration reload failed"
+          description: "Prometheus has not loaded its configuration for 10 minutes."
+
+      - alert: PrometheusTSDBCompactionsFailed
+        expr: increase(prometheus_tsdb_compactions_failed_total{job="prometheus"}[15m]) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Prometheus TSDB compaction failures"
+          description: >-
+            Prometheus TSDB compaction failures were recorded in the last 15
+            minutes.
+
+      - alert: NodeExporterCollectorFailed
+        expr: >-
+          node_scrape_collector_success{job="node",
+          collector=~"filesystem|netdev|systemd|textfile"} == 0
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Unix exporter collector failed on {{ $labels.host }}"
+          description: >-
+            Alloy on {{ $labels.host }} reports that the built-in unix
+            exporter collector {{ $labels.collector }} has failed for
+            15 minutes.
