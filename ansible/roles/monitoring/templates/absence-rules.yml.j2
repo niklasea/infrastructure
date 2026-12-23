@@ -14,7 +14,6 @@ groups:
 {% for host in monitored_hosts %}
       - alert: HostTelemetryMissing
         expr: absent_over_time(up{job="alloy",host={{ host | to_json }}}[{{ monitoring_absence_window }}]) == 1
-        for: {{ monitoring_absence_for }}
         labels:
           severity: critical
           host: {{ host | to_json }}
