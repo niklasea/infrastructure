@@ -77,3 +77,15 @@ inhibit_rules:
     equal:
       - host
       - container_name
+  - source_matchers:
+      - 'alertname="ProxmoxStorageSpaceCritical"'
+    target_matchers:
+      - 'alertname="ProxmoxStorageSpaceLowWarning"'
+    equal:
+      - id
+  - source_matchers:
+      - 'alertname="ProxmoxCriticalGuestBackupNotCovered"'
+    target_matchers:
+      - 'alertname="ProxmoxBackupNotCovered"'
+    equal:
+      - id
