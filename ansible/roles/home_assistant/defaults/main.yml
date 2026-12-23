@@ -39,16 +39,27 @@ home_assistant_battery_devices:
 home_assistant_ac:
   downstairs:
     name: Downstairs AC
-    entity: "{{ home_assistant_entity_ids.ac_downstairs }}"
+    entity: climate.downstairs_ac
+    source_entity: "{{ home_assistant_entity_ids.ac_downstairs }}"
+    set_state_service: esphome.nanoc6_daikin_01_set_ac_state
     temperature: 27
     fan_mode: medium
     swing_mode: "vertical"
   upstairs:
     name: Upstairs AC
-    entity: "{{ home_assistant_entity_ids.ac_upstairs }}"
+    entity: climate.upstairs_ac
+    source_entity: "{{ home_assistant_entity_ids.ac_upstairs }}"
+    set_state_service: esphome.nanoc6_daikin_02_set_ac_state
     temperature: 25
     fan_mode: quiet
     swing_mode: "off"
+
+# Daikin IR commands carry the complete AC state and are idempotent, so
+# resending the same state is safe. Each set_state service accepts optional
+# fields and ignores empty string / zero temperature. Attempts are the total
+# number of sends.
+home_assistant_ac_attempts: 3
+home_assistant_ac_retry_delay: 1
 
 # Paths relative to files/ or templates/ and the config directory. Blueprint
 # sources keep a .blueprint suffix because their !input tags are not valid YAML,

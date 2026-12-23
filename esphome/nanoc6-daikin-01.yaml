@@ -1,0 +1,7 @@
+---
+substitutions:
+  name: nanoc6-daikin-01
+  friendly_name: NanoC6 Daikin AC
+
+packages:
+  common: !include nanoc6-daikin-common.yaml
