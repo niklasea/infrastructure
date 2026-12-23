@@ -2,7 +2,6 @@
 # Shared central monitoring configuration. `vault_monitoring` must be added
 # before deployment; see docs/monitoring.md for its required structure.
 monitoring_network_ipv4: 172.31.250.0/29
-monitoring_node_exporter_port: 9100
 monitoring_prometheus_port: 9090
 monitoring_alertmanager_port: 9093
 monitoring_grafana_port: 3000

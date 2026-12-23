@@ -12,19 +12,60 @@
 {% set role_label = roles.values | join(',') if roles.values | length > 0 else 'unassigned' %}
 {% set zone_label = roles.zones | join(',') if roles.zones | length > 0 else '' %}
 
-prometheus.scrape "node" {
-  targets = [
-    {
-      "__address__" = {{ monitoring_agent_node_exporter_address | to_json }},
-      "instance" = {{ inventory_hostname | to_json }},
-      "host" = {{ inventory_hostname | to_json }},
-      "job" = "node",
-      "role" = {{ role_label | to_json }},
+prometheus.exporter.unix "host" {
+  include_exporter_metrics = true
+  enable_collectors = ["systemd", "textfile"]
+
+  systemd {
+    unit_include = {{ monitoring_agent_systemd_unit_include | to_json }}
+  }
+
+  filesystem {
+    mount_points_exclude = {{ monitoring_agent_filesystem_mount_points_exclude | to_json }}
+    fs_types_exclude = {{ monitoring_agent_filesystem_fs_types_exclude | to_json }}
+  }
+
+  netdev {
+    device_exclude = {{ monitoring_agent_netdev_device_exclude | to_json }}
+  }
+
+  textfile {
+    directory = {{ monitoring_agent_textfile_directory | to_json }}
+  }
+}
+
+discovery.relabel "node" {
+  targets = prometheus.exporter.unix.host.targets
+
+  rule {
+    target_label = "instance"
+    replacement = {{ inventory_hostname | to_json }}
+  }
+
+  rule {
+    target_label = "host"
+    replacement = {{ inventory_hostname | to_json }}
+  }
+
+  rule {
+    target_label = "job"
+    replacement = "node"
+  }
+
+  rule {
+    target_label = "role"
+    replacement = {{ role_label | to_json }}
+  }
 {% if zone_label %}
-      "zone" = {{ zone_label | to_json }},
+  rule {
+    target_label = "zone"
+    replacement = {{ zone_label | to_json }}
+  }
 {% endif %}
-    },
-  ]
+}
+
+prometheus.scrape "node" {
+  targets = discovery.relabel.node.output
   job_name = "node"
   scrape_interval = {{ monitoring_agent_scrape_interval | to_json }}
   scrape_timeout = {{ monitoring_agent_scrape_timeout | to_json }}

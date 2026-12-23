@@ -48,7 +48,7 @@
           "refId": "A"
         }
       ],
-      "title": "Reachable node exporters",
+      "title": "Reachable host exporters",
       "type": "stat"
     },
     {
@@ -96,7 +96,7 @@
           "refId": "A"
         }
       ],
-      "title": "Unreachable node exporters",
+      "title": "Unreachable host exporters",
       "type": "stat"
     },
     {

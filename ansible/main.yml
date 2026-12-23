@@ -30,8 +30,6 @@
     - hcloud:!role_netbird
   tasks:
     - ansible.builtin.import_role:
-        name: node_exporter
-    - ansible.builtin.import_role:
         name: monitoring_agent
 
 - name: Internal docker server

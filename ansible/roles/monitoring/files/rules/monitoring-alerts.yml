@@ -60,7 +60,8 @@ groups:
         labels:
           severity: warning
         annotations:
-          summary: "Node exporter collector failed on {{ $labels.host }}"
+          summary: "Unix exporter collector failed on {{ $labels.host }}"
           description: >-
-            Alloy on {{ $labels.host }} reports that node_exporter collector
-            {{ $labels.collector }} has failed for 15 minutes.
+            Alloy on {{ $labels.host }} reports that the built-in unix
+            exporter collector {{ $labels.collector }} has failed for
+            15 minutes.
