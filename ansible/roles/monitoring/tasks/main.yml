@@ -50,20 +50,14 @@
     - src: absence-rules.yml.j2
       dest: prometheus/rules/absence-rules.yml
       mode: '0644'
+    - src: grafana-environment.j2
+      dest: grafana-env
+      mode: '0600'
+      no_log: true
   loop_control:
     label: "{{ item.dest }}"
+  no_log: "{{ item.no_log | default(false) }}"
   register: _monitoring_config
-
-- name: Render Grafana environment
-  become: true
-  ansible.builtin.template:
-    src: grafana-environment.j2
-    dest: "{{ monitoring_compose_dir }}/grafana-env"
-    owner: root
-    group: root
-    mode: '0600'
-  no_log: true
-  register: _monitoring_grafana_env
 
 - name: Copy monitoring rules and Grafana provisioning
   become: true
@@ -121,7 +115,6 @@
     recreate: >-
       {{ 'always' if (
         _monitoring_config is changed or
-        _monitoring_grafana_env is changed or
         _monitoring_static is changed or
         _monitoring_smtp_secret is changed or
         _monitoring_grafana_secret is changed
