@@ -36,3 +36,10 @@ scrape_configs:
           - alertmanager:9093
         labels:
           service: alertmanager
+
+  - job_name: loki
+    static_configs:
+      - targets:
+          - loki:3100
+        labels:
+          service: loki

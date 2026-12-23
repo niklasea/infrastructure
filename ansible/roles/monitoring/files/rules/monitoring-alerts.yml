@@ -52,6 +52,18 @@ groups:
             Prometheus TSDB compaction failures were recorded in the last 15
             minutes.
 
+      - alert: LokiDown
+        expr: up{job="loki"} == 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Loki is unreachable"
+          description: >-
+            Prometheus cannot scrape Loki for 5 minutes. Centralized log
+            ingestion and queries are unavailable, but email alerting is
+            unaffected.
+
       - alert: NodeExporterCollectorFailed
         expr: >-
           node_scrape_collector_success{job="node",

@@ -20,6 +20,8 @@
       mode: '0755'
     - path: "{{ monitoring_compose_dir }}/grafana"
       mode: '0755'
+    - path: "{{ monitoring_compose_dir }}/loki"
+      mode: '0755'
     - path: "{{ monitoring_compose_dir }}/grafana/provisioning"
       mode: '0755'
     - path: "{{ monitoring_compose_dir }}/grafana/provisioning/datasources"
@@ -50,6 +52,9 @@
     - src: absence-rules.yml.j2
       dest: prometheus/rules/absence-rules.yml
       mode: '0644'
+    - src: loki.yml.j2
+      dest: loki/config.yml
+      mode: '0644'
     - src: grafana-environment.j2
       dest: grafana-env
       mode: '0600'
@@ -74,6 +79,8 @@
       dest: prometheus/rules/monitoring-alerts.yml
     - src: grafana/provisioning/datasources/prometheus.yml
       dest: grafana/provisioning/datasources/prometheus.yml
+    - src: grafana/provisioning/datasources/loki.yml
+      dest: grafana/provisioning/datasources/loki.yml
     - src: grafana/provisioning/dashboards/dashboards.yml
       dest: grafana/provisioning/dashboards/dashboards.yml
     - src: dashboards/overview.json
