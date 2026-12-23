@@ -95,6 +95,8 @@
   no_log: true
   register: _monitoring_smtp_secret
 
+# Grafana only applies GF_SECURITY_ADMIN_PASSWORD when it creates the initial
+# admin user, so changing this secret later does not rotate an existing password.
 - name: Write Grafana admin password
   become: true
   ansible.builtin.copy:
@@ -104,7 +106,6 @@
     group: "{{ docker_remap_user | int }}"
     mode: '0600'
   no_log: true
-  register: _monitoring_grafana_secret
 
 - name: Start monitoring stack
   become: true
@@ -116,7 +117,6 @@
       {{ 'always' if (
         _monitoring_config is changed or
         _monitoring_static is changed or
-        _monitoring_smtp_secret is changed or
-        _monitoring_grafana_secret is changed
+        _monitoring_smtp_secret is changed
       ) else 'auto' }}
     remove_orphans: true

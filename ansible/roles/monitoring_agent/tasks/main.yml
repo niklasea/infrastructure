@@ -121,27 +121,28 @@
   register: _monitoring_agent_password
   notify: Restart alloy
 
-- name: Render Alloy configuration
+- name: Render Alloy configuration and systemd service
   become: true
   ansible.builtin.template:
-    src: config.alloy.j2
-    dest: "{{ monitoring_agent_config_file }}"
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
     owner: root
-    group: alloy
-    mode: '0640'
-  no_log: true
-  register: _monitoring_agent_config
-  notify: Restart alloy
-
-- name: Template Alloy systemd service
-  become: true
-  ansible.builtin.template:
-    src: alloy.service.j2
-    dest: /etc/systemd/system/alloy.service
-    owner: root
-    group: root
-    mode: '0644'
-  register: _monitoring_agent_unit
+    group: "{{ item.group }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - src: config.alloy.j2
+      dest: "{{ monitoring_agent_config_file }}"
+      group: alloy
+      mode: '0640'
+      no_log: true
+    - src: alloy.service.j2
+      dest: /etc/systemd/system/alloy.service
+      group: root
+      mode: '0644'
+  loop_control:
+    label: "{{ item.dest }}"
+  no_log: "{{ item.no_log | default(false) }}"
+  register: _monitoring_agent_templates
   notify: Restart alloy
 
 - name: Start Grafana Alloy
@@ -150,4 +151,4 @@
     name: alloy
     enabled: true
     state: started
-    daemon_reload: "{{ _monitoring_agent_unit is changed }}"
+    daemon_reload: "{{ _monitoring_agent_templates is changed }}"
