@@ -18,6 +18,8 @@
       mode: '0755'
     - path: "{{ monitoring_compose_dir }}/alertmanager"
       mode: '0755'
+    - path: "{{ monitoring_compose_dir }}/pve-exporter"
+      mode: '0755'
     - path: "{{ monitoring_compose_dir }}/grafana"
       mode: '0755'
     - path: "{{ monitoring_compose_dir }}/grafana/provisioning"
@@ -72,6 +74,8 @@
       dest: prometheus/rules/host-alerts.yml
     - src: rules/monitoring-alerts.yml
       dest: prometheus/rules/monitoring-alerts.yml
+    - src: rules/proxmox-alerts.yml
+      dest: prometheus/rules/proxmox-alerts.yml
     - src: grafana/provisioning/datasources/prometheus.yml
       dest: grafana/provisioning/datasources/prometheus.yml
     - src: grafana/provisioning/dashboards/dashboards.yml
@@ -114,6 +118,28 @@
          | password_hash('bcrypt', salt=(monitoring_remote_write_password | hash('sha256'))[:22]) }}
   no_log: true
 
+- name: Write Proxmox exporter CA certificate
+  become: true
+  ansible.builtin.copy:
+    content: "{{ monitoring_proxmox_pve_exporter.ca_certificate }}"
+    dest: "{{ monitoring_compose_dir }}/pve-exporter/ca.crt"
+    owner: root
+    group: root
+    mode: '0644'
+  no_log: true
+  register: _monitoring_pve_ca
+
+- name: Write Proxmox exporter API token secret
+  become: true
+  ansible.builtin.copy:
+    content: "{{ monitoring_proxmox_pve_exporter.token_secret }}"
+    dest: "{{ monitoring_compose_dir }}/secrets/pve_exporter_token_secret"
+    owner: "{{ (docker_remap_user | int) + 101 }}"
+    group: "{{ (docker_remap_user | int) + 101 }}"
+    mode: '0600'
+  no_log: true
+  register: _monitoring_pve_token_secret
+
 - name: Start monitoring stack
   become: true
   community.docker.docker_compose_v2:
@@ -124,6 +150,8 @@
       {{ 'always' if (
         _monitoring_config is changed or
         _monitoring_static is changed or
-        _monitoring_smtp_secret is changed
+        _monitoring_smtp_secret is changed or
+        _monitoring_pve_ca is changed or
+        _monitoring_pve_token_secret is changed
       ) else 'auto' }}
     remove_orphans: true

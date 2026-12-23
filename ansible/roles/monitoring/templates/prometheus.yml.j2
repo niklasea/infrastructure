@@ -36,3 +36,20 @@ scrape_configs:
           - alertmanager:9093
         labels:
           service: alertmanager
+
+  - job_name: pve
+    metrics_path: /pve
+    params:
+      module:
+        - default
+      cluster:
+        - '1'
+      node:
+        - '0'
+      target:
+        - {{ monitoring_proxmox_pve_exporter_target | to_json }}
+    static_configs:
+      - targets:
+          - pve-exporter:9221
+        labels:
+          service: proxmox
