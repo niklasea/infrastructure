@@ -16,6 +16,7 @@ jobs:
   terraform:
     name: Provision with OpenTofu
     runs-on: self-hosted
+    environment: production
     if: ${{ github.ref_name == github.event.repository.default_branch }}
     permissions:
       contents: read
@@ -42,9 +43,9 @@ jobs:
           TF_VAR_proxmox_api_token: ${{ secrets.TF_VAR_PROXMOX_API_TOKEN }}
           TF_VAR_proxmox_username: ${{ secrets.TF_VAR_PROXMOX_USERNAME }}
           TF_VAR_proxmox_password: ${{ secrets.TF_VAR_PROXMOX_PASSWORD }}
-          TF_VAR_proxmox_url: ${{ vars.TF_VAR_PROXMOX_URL }}
-          TF_VAR_proxmox_node_name: ${{ vars.TF_VAR_PROXMOX_NODE_NAME }}
-          TF_VAR_proxmox_searchdomain: ${{ vars.TF_VAR_PROXMOX_SEARCHDOMAIN }}
+          TF_VAR_proxmox_url: ${{ secrets.TF_VAR_PROXMOX_URL }}
+          TF_VAR_proxmox_node_name: ${{ secrets.TF_VAR_PROXMOX_NODE_NAME }}
+          TF_VAR_proxmox_searchdomain: ${{ secrets.TF_VAR_PROXMOX_SEARCHDOMAIN }}
           TF_VAR_hcloud_servers: ${{ vars.TF_VAR_HCLOUD_SERVERS }}
           TF_VAR_proxmox_vms: ${{ vars.TF_VAR_PROXMOX_VMS }}
           TF_ENCRYPTION: |-
@@ -95,6 +96,7 @@ jobs:
   ansible:
     name: Configure with Ansible
     runs-on: self-hosted
+    environment: production
     needs: terraform
     permissions:
       contents: read

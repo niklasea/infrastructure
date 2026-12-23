@@ -15,13 +15,16 @@ variable "proxmox_password" {
   sensitive = true
 }
 variable "proxmox_url" {
-  type = string
+  type      = string
+  sensitive = true
 }
 variable "proxmox_node_name" {
-  type = string
+  type      = string
+  sensitive = true
 }
 variable "proxmox_searchdomain" {
-  type = string
+  type      = string
+  sensitive = true
 }
 
 # Global OS Config
