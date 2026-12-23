@@ -18,19 +18,11 @@
           - { chain: FORWARD, policy: DROP }
     - ansible.builtin.import_role:
         name: smb_mount
+    - ansible.builtin.import_role:
+        name: monitoring_agent
 
 - name: Configure overlay networking
   ansible.builtin.import_playbook: overlay_networking.yml
-
-- name: Configure host monitoring agents
-  hosts:
-    - proxmox_all_qemu:&role_zone_private:!role_netbird:!role_infrastructure_bootstrap
-    - internal-docker
-    - proxmox_all_qemu:&role_zone_public:!role_netbird:!role_infrastructure_bootstrap
-    - hcloud:!role_netbird
-  tasks:
-    - ansible.builtin.import_role:
-        name: monitoring_agent
 
 - name: Internal docker server
   hosts: internal-docker

@@ -20,8 +20,8 @@
       - monitoring_remote_write_password | length > 0
       - monitoring_agent_remote_write_url is match('^https://[^/]+/api/v1/write$')
     fail_msg: >-
-      Set vault_monitoring.remote_write_password and the remote-write settings
-      documented in docs/monitoring.md before deploying monitoring agents.
+      Set monitoring_remote_write_password and the required remote-write
+      settings before deploying monitoring agents.
     quiet: true
 
 - name: Create alloy group

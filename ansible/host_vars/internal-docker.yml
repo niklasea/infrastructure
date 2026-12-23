@@ -1,9 +1,4 @@
 ---
-# Enable NetBird DNS management so the private monitoring overlay zone
-# resolves on this host. Already-connected peers changing this flag need the
-# one-time manual reconnect documented in docs/monitoring.md.
-netbird_peer_disable_dns: false
-
 # Only NetBird overlay clients may reach OpenCode.
 opencode_allowed_network: 100.64.0.0/10
 opencode_port: 49374
