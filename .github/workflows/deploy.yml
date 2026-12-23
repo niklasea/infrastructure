@@ -78,8 +78,8 @@ jobs:
           tofu plan -no-color -input=false -out="${{ runner.temp }}/terraform.tfplan" -detailed-exitcode
           status=$?
           echo "exitcode=$status" >> "$GITHUB_OUTPUT"
-          exit "$status"
-        continue-on-error: true # Allow exit code 2 (meaning changes exist) to continue.
+          # Report the status through the gate below so planned changes are not shown as a step failure.
+          exit 0
 
       - name: Check OpenTofu plan status
         # Any result other than success or changes-exist is a real error.
