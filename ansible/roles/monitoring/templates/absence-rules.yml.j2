@@ -1,6 +1,9 @@
 ---
 # Generated from the Ansible inventory on every deploy. Do not edit by hand.
-{% set excluded_hosts = ['vyos', 'localhost'] %}
+{% set excluded_hosts = ['vyos', 'localhost']
+  + groups.get('role_netbird', [])
+  + groups.get('role_infrastructure_bootstrap', [])
+  + groups.get('role_zone_guest', []) %}
 {% set monitored_hosts = [] %}
 {% for host in groups['all'] | default([]) | sort %}
 {% if host not in excluded_hosts %}
