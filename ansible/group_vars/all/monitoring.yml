@@ -20,4 +20,3 @@ monitoring_alertmanager_smtp:
 monitoring_grafana_admin_password: "{{ vault_monitoring.grafana_admin_password }}"
 monitoring_grafana_secret_key: "{{ vault_monitoring.grafana_secret_key }}"
 monitoring_remote_write_password: "{{ vault_monitoring.remote_write_password }}"
-monitoring_remote_write_password_hash: "{{ vault_monitoring.remote_write_password_hash }}"
