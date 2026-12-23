@@ -135,10 +135,11 @@
         chdir: "{{ _github_actions_runner_dir.path }}"
       changed_when: false
 
-    - name: Install dependencies for Ansible deployments
+    - name: Install dependencies for deployment tooling
       become: true
       ansible.builtin.package:
         name:
           - python3
           - pipx # Allow workflows to install Python packages
+          - unzip # OpenTofu setup extracts release archives
         state: present
