@@ -10,7 +10,7 @@ State uses the Backblaze B2 bucket and key configured in `terraform/main.tf`. Th
 
 B2 does not support native state locking. A workflow concurrency group serializes CI runs, and manual state operations do not overlap deployments.
 
-OpenTofu encrypts state and plan files with a passphrase supplied through the deployment environment; losing access to it makes the state unrecoverable.
+OpenTofu encrypts state and plan files with a passphrase supplied through the deployment environment; losing access to it makes the state unrecoverable. Encryption is enforced, so OpenTofu refuses to read or write unencrypted state or plans.
 
 ### Restoring state
 

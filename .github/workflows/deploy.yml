@@ -50,8 +50,6 @@ jobs:
           TF_VAR_hcloud_servers: ${{ vars.TF_VAR_HCLOUD_SERVERS }}
           TF_VAR_proxmox_vms: ${{ vars.TF_VAR_PROXMOX_VMS }}
           TF_ENCRYPTION: |-
-            method "unencrypted" "migrate" {}
-
             key_provider "pbkdf2" "main" {
               passphrase = "${{ secrets.TOFU_STATE_PASSPHRASE }}"
             }
@@ -62,16 +60,10 @@ jobs:
 
             state {
               method = method.aes_gcm.main
-              fallback {
-                method = method.unencrypted.migrate
-              }
             }
 
             plan {
               method = method.aes_gcm.main
-              fallback {
-                method = method.unencrypted.migrate
-              }
             }
         run: tofu init -input=false
 
@@ -86,8 +78,8 @@ jobs:
           tofu plan -no-color -input=false -out="${{ runner.temp }}/terraform.tfplan" -detailed-exitcode
           status=$?
           echo "exitcode=$status" >> "$GITHUB_OUTPUT"
-          exit "$status"
-        continue-on-error: true # Allow exit code 2 (meaning changes exist) to continue.
+          # Report the status through the gate below so planned changes are not shown as a step failure.
+          exit 0
 
       - name: Check OpenTofu plan status
         # Any result other than success or changes-exist is a real error.
