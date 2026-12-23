@@ -1,0 +1,104 @@
+---
+name: monitoring
+
+services:
+  prometheus:
+    image: "{{ monitoring_prometheus_image }}"
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --web.listen-address=0.0.0.0:9090
+      - --web.enable-remote-write-receiver
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          cpus: "{{ monitoring_prometheus_cpus }}"
+          memory: "{{ monitoring_prometheus_memory_limit }}"
+    volumes:
+      - "{{ monitoring_compose_dir }}/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro"
+      - "{{ monitoring_compose_dir }}/prometheus/rules:/etc/prometheus/rules:ro"
+      - prometheus_data:/prometheus
+    ports:
+      - "127.0.0.1:{{ monitoring_prometheus_port }}:9090"
+    networks:
+      - monitoring
+    depends_on:
+      - alertmanager
+
+  alertmanager:
+    image: "{{ monitoring_alertmanager_image }}"
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+      - --cluster.listen-address=
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          cpus: "{{ monitoring_alertmanager_cpus }}"
+          memory: "{{ monitoring_alertmanager_memory_limit }}"
+    environment:
+      HOME: /tmp
+    secrets:
+      - alertmanager_smtp_password
+    volumes:
+      - "{{ monitoring_compose_dir }}/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro"
+      - alertmanager_data:/alertmanager
+    ports:
+      - "127.0.0.1:{{ monitoring_alertmanager_port }}:9093"
+    networks:
+      - monitoring
+
+  grafana:
+    image: "{{ monitoring_grafana_image }}"
+    restart: unless-stopped
+    env_file:
+      - "{{ monitoring_compose_dir }}/grafana-env"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          cpus: "{{ monitoring_grafana_cpus }}"
+          memory: "{{ monitoring_grafana_memory_limit }}"
+    secrets:
+      - grafana_admin_password
+    volumes:
+      - "{{ monitoring_compose_dir }}/grafana/provisioning:/etc/grafana/provisioning:ro"
+      - "{{ monitoring_compose_dir }}/grafana/dashboards:/etc/grafana/dashboards:ro"
+      - grafana_data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:{{ monitoring_grafana_port }}:3000"
+    networks:
+      - monitoring
+    depends_on:
+      - prometheus
+
+volumes:
+  prometheus_data:
+  alertmanager_data:
+  grafana_data:
+
+secrets:
+  alertmanager_smtp_password:
+    file: "{{ monitoring_compose_dir }}/secrets/alertmanager_smtp_password"
+  grafana_admin_password:
+    file: "{{ monitoring_compose_dir }}/secrets/grafana_admin_password"
+
+networks:
+  monitoring:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: "{{ monitoring_network_ipv4 }}"

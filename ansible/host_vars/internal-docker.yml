@@ -1,4 +1,9 @@
 ---
+# Enable NetBird DNS management so the private monitoring overlay zone
+# resolves on this host. (The netbird_peer role handles re-applying changed
+# flags on already-connected peers.)
+netbird_peer_disable_dns: false
+
 # Only NetBird overlay clients may reach OpenCode.
 opencode_allowed_network: 100.64.0.0/10
 opencode_port: 49374
@@ -174,4 +179,36 @@ caddy_blocks:
       }
 
       reverse_proxy 127.0.0.1:8004
+    }
+
+    {{ monitoring_grafana_domain }} {
+      tls {
+          dns cloudflare {{ caddy_cloudflare_api_token }}
+          resolvers 1.1.1.1 1.0.0.1
+      }
+
+      reverse_proxy 127.0.0.1:{{ monitoring_grafana_port }}
+    }
+
+    {{ monitoring_remote_write_domain }} {
+      tls {
+          dns cloudflare {{ caddy_cloudflare_api_token }}
+          resolvers 1.1.1.1 1.0.0.1
+      }
+
+      @remote_write {
+          method POST
+          path /api/v1/write
+      }
+
+      handle @remote_write {
+          basic_auth {
+              {{ monitoring_remote_write_username }} {{ monitoring_remote_write_password_hash }}
+          }
+          reverse_proxy 127.0.0.1:{{ monitoring_prometheus_port }}
+      }
+
+      handle {
+          respond 404
+      }
     }

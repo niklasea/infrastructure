@@ -1,6 +1,5 @@
 #!/usr/bin/env ansible-playbook
 ---
-# TODO: Monitoring and alerts on everything
 # TODO: Email server with SMTP relay (Mailgun/SendGrid)
 
 - name: Configure local networking
@@ -23,6 +22,18 @@
 - name: Configure overlay networking
   ansible.builtin.import_playbook: overlay_networking.yml
 
+- name: Configure host monitoring agents
+  hosts:
+    - proxmox_all_qemu:&role_zone_private:!role_netbird:!role_infrastructure_bootstrap
+    - internal-docker
+    - proxmox_all_qemu:&role_zone_public:!role_netbird:!role_infrastructure_bootstrap
+    - hcloud:!role_netbird
+  tasks:
+    - ansible.builtin.import_role:
+        name: node_exporter
+    - ansible.builtin.import_role:
+        name: monitoring_agent
+
 - name: Internal docker server
   hosts: internal-docker
   tasks:
@@ -37,6 +48,8 @@
         firewall_rules_ipv6:
           - { chain: INPUT, rule: ACCEPT, port: 443, proto: tcp, comment: HTTPS }
           - { chain: INPUT, rule: ACCEPT, port: 80, proto: tcp, comment: HTTP }
+    - ansible.builtin.import_role:
+        name: monitoring
     - ansible.builtin.import_role:
         name: caddy
     - ansible.builtin.import_role:

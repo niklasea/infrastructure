@@ -1,0 +1,29 @@
+[Unit]
+Description=Grafana Alloy Host Monitoring Agent
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=alloy
+Group=alloy
+ExecStart=/usr/local/bin/alloy run --storage.path={{ monitoring_agent_data_dir }} --server.http.listen-addr={{ monitoring_agent_http_listen_address }} --disable-reporting {{ monitoring_agent_config_file }}
+Restart=on-failure
+RestartSec=5s
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths={{ monitoring_agent_data_dir }}
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+SyslogIdentifier=alloy
+
+[Install]
+WantedBy=multi-user.target

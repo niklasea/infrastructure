@@ -24,6 +24,9 @@ The deployment workflow runs in a GitHub environment: credentials and internal a
 
 After provisioning infrastructure, the rest of the configuration is done through Ansible.
 
+See [docs/monitoring.md](docs/monitoring.md) for the monitoring stack,
+required vault values, and operator access.
+
 ### Ansible inventory
 
 Ansible is configured to automatically detect hosts using dynamic inventory. This way, I do not need to produce and send host details from OpenTofu to Ansible.

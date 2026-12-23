@@ -1,0 +1,208 @@
+---
+- name: Validate required monitoring configuration
+  ansible.builtin.assert:
+    that:
+      - monitoring_alert_recipient | length > 0
+      - monitoring_alert_recipient is search('@')
+      - monitoring_alertmanager_smtp.host | length > 0
+      - monitoring_alertmanager_smtp.port | int > 0
+      - monitoring_alertmanager_smtp.from | length > 0
+      - monitoring_alertmanager_smtp.username | length > 0
+      - monitoring_alertmanager_smtp.password | length > 0
+      - monitoring_grafana_admin_password | length > 0
+      - monitoring_grafana_secret_key | length > 0
+      - monitoring_remote_write_username | length > 0
+      - monitoring_remote_write_password | length > 0
+      - monitoring_remote_write_password_hash | length > 0
+      - >-
+        monitoring_remote_write_password_hash is match(
+          '^\\$2[aby]\\$[0-9]{2}\\$[./A-Za-z0-9]{53}$'
+        )
+    fail_msg: >-
+      Set the new vault_monitoring values documented in docs/monitoring.md
+      before deploying the monitoring stack (including
+      remote_write_password and a bcrypt remote_write_password_hash).
+    quiet: true
+
+- name: Create monitoring directories
+  become: true
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - path: "{{ monitoring_compose_dir }}"
+      mode: '0755'
+    - path: "{{ monitoring_compose_dir }}/secrets"
+      mode: '0700'
+    - path: "{{ monitoring_compose_dir }}/prometheus"
+      mode: '0755'
+    - path: "{{ monitoring_compose_dir }}/prometheus/rules"
+      mode: '0755'
+    - path: "{{ monitoring_compose_dir }}/alertmanager"
+      mode: '0755'
+    - path: "{{ monitoring_compose_dir }}/grafana"
+      mode: '0755'
+    - path: "{{ monitoring_compose_dir }}/grafana/provisioning"
+      mode: '0755'
+    - path: "{{ monitoring_compose_dir }}/grafana/provisioning/datasources"
+      mode: '0755'
+    - path: "{{ monitoring_compose_dir }}/grafana/provisioning/dashboards"
+      mode: '0755'
+    - path: "{{ monitoring_compose_dir }}/grafana/dashboards"
+      mode: '0755'
+
+- name: Read remapped user ID file
+  become: true
+  ansible.builtin.slurp:
+    src: /etc/subuid
+  register: _monitoring_subuid_file
+
+- name: Read remapped group ID file
+  become: true
+  ansible.builtin.slurp:
+    src: /etc/subgid
+  register: _monitoring_subgid_file
+
+- name: Set remapped user and group ID facts
+  become: true
+  ansible.builtin.set_fact:
+    _monitoring_subuid_start: >-
+      {{
+        ((_monitoring_subuid_file['content'] | b64decode).splitlines()
+          | select('search', '^dockremap:')
+          | first
+          | split(':'))[1] | int
+      }}
+    _monitoring_subuid_range: >-
+      {{
+        ((_monitoring_subuid_file['content'] | b64decode).splitlines()
+          | select('search', '^dockremap:')
+          | first
+          | split(':'))[2] | int
+      }}
+    _monitoring_subgid_start: >-
+      {{
+        ((_monitoring_subgid_file['content'] | b64decode).splitlines()
+          | select('search', '^dockremap:')
+          | first
+          | split(':'))[1] | int
+      }}
+    _monitoring_subgid_range: >-
+      {{
+        ((_monitoring_subgid_file['content'] | b64decode).splitlines()
+          | select('search', '^dockremap:')
+          | first
+          | split(':'))[2] | int
+      }}
+
+- name: Validate remapped ID ranges cover container IDs
+  ansible.builtin.assert:
+    that:
+      - _monitoring_subuid_range | int > 65534
+      - _monitoring_subgid_range | int > 65534
+    fail_msg: >-
+      /etc/subuid and /etc/subgid dockremap ranges must cover container
+      UID/GID 65534 for the monitoring containers.
+    quiet: true
+
+- name: Render monitoring configuration
+  become: true
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "{{ monitoring_compose_dir }}/{{ item.dest }}"
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - src: docker-compose.yml.j2
+      dest: docker-compose.yml
+      mode: '0640'
+    - src: prometheus.yml.j2
+      dest: prometheus/prometheus.yml
+      mode: '0644'
+    - src: alertmanager.yml.j2
+      dest: alertmanager/alertmanager.yml
+      mode: '0644'
+    - src: absence-rules.yml.j2
+      dest: prometheus/rules/absence-rules.yml
+      mode: '0644'
+  loop_control:
+    label: "{{ item.dest }}"
+  register: _monitoring_config
+
+- name: Render Grafana environment
+  become: true
+  ansible.builtin.template:
+    src: grafana-environment.j2
+    dest: "{{ monitoring_compose_dir }}/grafana-env"
+    owner: root
+    group: root
+    mode: '0600'
+  no_log: true
+  register: _monitoring_grafana_env
+
+- name: Copy monitoring rules and Grafana provisioning
+  become: true
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: "{{ monitoring_compose_dir }}/{{ item.dest }}"
+    owner: root
+    group: root
+    mode: '0644'
+  loop:
+    - src: rules/host-alerts.yml
+      dest: prometheus/rules/host-alerts.yml
+    - src: rules/monitoring-alerts.yml
+      dest: prometheus/rules/monitoring-alerts.yml
+    - src: grafana/provisioning/datasources/prometheus.yml
+      dest: grafana/provisioning/datasources/prometheus.yml
+    - src: grafana/provisioning/dashboards/dashboards.yml
+      dest: grafana/provisioning/dashboards/dashboards.yml
+    - src: dashboards/overview.json
+      dest: grafana/dashboards/overview.json
+    - src: dashboards/host.json
+      dest: grafana/dashboards/host.json
+  loop_control:
+    label: "{{ item.dest }}"
+  register: _monitoring_static
+
+- name: Write Alertmanager SMTP password
+  become: true
+  ansible.builtin.copy:
+    content: "{{ monitoring_alertmanager_smtp.password }}"
+    dest: "{{ monitoring_compose_dir }}/secrets/alertmanager_smtp_password"
+    owner: "{{ (_monitoring_subuid_start | int) + 65534 }}"
+    group: "{{ (_monitoring_subgid_start | int) + 65534 }}"
+    mode: '0600'
+  no_log: true
+  register: _monitoring_smtp_secret
+
+- name: Write Grafana admin password
+  become: true
+  ansible.builtin.copy:
+    content: "{{ monitoring_grafana_admin_password }}"
+    dest: "{{ monitoring_compose_dir }}/secrets/grafana_admin_password"
+    owner: "{{ (_monitoring_subuid_start | int) + 472 }}"
+    group: "{{ _monitoring_subgid_start | int }}"
+    mode: '0600'
+  no_log: true
+  register: _monitoring_grafana_secret
+
+- name: Start monitoring stack
+  become: true
+  community.docker.docker_compose_v2:
+    project_src: "{{ monitoring_compose_dir }}"
+    state: "present"
+    pull: "always"
+    recreate: >-
+      {{ 'always' if (
+        _monitoring_config is changed or
+        _monitoring_grafana_env is changed or
+        _monitoring_static is changed or
+        _monitoring_smtp_secret is changed or
+        _monitoring_grafana_secret is changed
+      ) else 'auto' }}
+    remove_orphans: true

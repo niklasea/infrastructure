@@ -1,2 +1,4 @@
 ---
-netbird_peer_disable_dns: true
+# NetBird manages DNS so the private monitoring overlay zone resolves on the
+# DNS servers too.
+netbird_peer_disable_dns: false
