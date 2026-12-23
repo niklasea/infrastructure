@@ -18,7 +18,7 @@ Copy a prior object version to an isolated S3-compatible backend and verify it w
 
 ### GitHub Actions configuration
 
-The deployment workflow runs in a GitHub environment: credentials and internal inputs are environment secrets, while the server and VM definitions remain repository variables. The runner needs outbound B2 access and the SSH access the Proxmox provider requires.
+The deployment workflow runs in a GitHub environment: credentials and internal address and domain inputs are environment secrets, while the server and VM definitions and Proxmox username remain repository variables. The runner needs outbound B2 access and the SSH access the Proxmox provider requires.
 
 ## Server configuration
 

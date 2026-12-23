@@ -7,8 +7,7 @@ variable "proxmox_api_token" {
   sensitive = true
 }
 variable "proxmox_username" {
-  type      = string
-  sensitive = true
+  type = string
 }
 variable "proxmox_password" {
   type      = string

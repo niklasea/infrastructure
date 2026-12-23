@@ -41,7 +41,7 @@ jobs:
           AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKBLAZE_TOFU_STATE_KEY_SECRET }}
           TF_VAR_hcloud_token: ${{ secrets.TF_VAR_HCLOUD_TOKEN }}
           TF_VAR_proxmox_api_token: ${{ secrets.TF_VAR_PROXMOX_API_TOKEN }}
-          TF_VAR_proxmox_username: ${{ secrets.TF_VAR_PROXMOX_USERNAME }}
+          TF_VAR_proxmox_username: ${{ vars.TF_VAR_PROXMOX_USERNAME }}
           TF_VAR_proxmox_password: ${{ secrets.TF_VAR_PROXMOX_PASSWORD }}
           TF_VAR_proxmox_url: ${{ secrets.TF_VAR_PROXMOX_URL }}
           TF_VAR_proxmox_node_name: ${{ secrets.TF_VAR_PROXMOX_NODE_NAME }}
