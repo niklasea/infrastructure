@@ -7,7 +7,6 @@ monitoring_grafana_version: "13.4.1"
 monitoring_prometheus_image: "prom/prometheus:v{{ monitoring_prometheus_version }}"
 monitoring_alertmanager_image: "prom/alertmanager:v{{ monitoring_alertmanager_version }}"
 monitoring_grafana_image: "grafana/grafana:{{ monitoring_grafana_version }}"
-monitoring_caddy_image: "ghcr.io/niklasea/caddy_cloudflare:{{ caddy_version | default('latest') }}"
 
 monitoring_prometheus_retention: 30d
 monitoring_prometheus_retention_size: 10GB
