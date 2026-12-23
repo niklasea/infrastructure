@@ -25,8 +25,6 @@ services:
       - prometheus_data:/prometheus
     ports:
       - "127.0.0.1:{{ monitoring_prometheus_port }}:9090"
-    networks:
-      - monitoring
     depends_on:
       - alertmanager
 
@@ -55,8 +53,6 @@ services:
       - alertmanager_data:/alertmanager
     ports:
       - "127.0.0.1:{{ monitoring_alertmanager_port }}:9093"
-    networks:
-      - monitoring
 
   grafana:
     image: "{{ monitoring_grafana_image }}"
@@ -80,8 +76,6 @@ services:
       - grafana_data:/var/lib/grafana
     ports:
       - "127.0.0.1:{{ monitoring_grafana_port }}:3000"
-    networks:
-      - monitoring
     depends_on:
       - prometheus
 
@@ -95,10 +89,3 @@ secrets:
     file: "{{ monitoring_compose_dir }}/secrets/alertmanager_smtp_password"
   grafana_admin_password:
     file: "{{ monitoring_compose_dir }}/secrets/grafana_admin_password"
-
-networks:
-  monitoring:
-    driver: bridge
-    ipam:
-      config:
-        - subnet: "{{ monitoring_network_ipv4 }}"
