@@ -59,6 +59,10 @@
       owner: alloy
       group: alloy
       mode: '0750'
+    - path: "{{ monitoring_agent_textfile_directory }}"
+      owner: root
+      group: alloy
+      mode: '0750'
     - path: "{{ monitoring_agent_install_dir }}"
       owner: root
       group: root

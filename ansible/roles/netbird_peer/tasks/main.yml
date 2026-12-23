@@ -18,30 +18,6 @@
     - { name: net.ipv4.ip_forward, value: '1' }
     - { name: net.ipv6.conf.all.forwarding, value: '1' }
 
-- name: Read NetBird DNS setting marker
-  become: true
-  ansible.builtin.slurp:
-    src: "{{ netbird_peer_disable_dns_state_file }}"
-  register: _netbird_peer_dns_state
-  failed_when: false
-
-- name: Decide whether NetBird needs a reconnect for changed DNS settings
-  ansible.builtin.set_fact:
-    _netbird_peer_reconnect: >-
-      {{ _netbird_peer_dns_state.content is not defined or
-         (_netbird_peer_dns_state.content | b64decode | trim)
-         != ('true' if (netbird_peer_disable_dns | bool) else 'false') }}
-
-- name: Disconnect NetBird before applying changed DNS settings
-  become: true
-  when: _netbird_peer_reconnect | bool
-  ansible.builtin.command:
-    cmd: netbird down
-  register: _netbird_peer_down
-  # Fresh hosts are not connected yet; a failed down is harmless there.
-  failed_when: false
-  changed_when: _netbird_peer_down.rc == 0
-
 - name: Start Netbird
   become: true
   ansible.builtin.command:
@@ -49,21 +25,11 @@
       netbird up
       --setup-key {{ netbird_peer_setup_key }}
       --management-url {{ 'https://%s/' | ansible.builtin.format(netbird_peer_domain) | ansible.builtin.quote }}
-      --disable-dns={{ 'true' if (netbird_peer_disable_dns | bool) else 'false' }}
+      --disable-dns={{ netbird_peer_disable_dns | lower }}
       --dns-resolver-address {{ netbird_peer_dns_resolver_address | ansible.builtin.quote }}
   no_log: true
   register: _netbird_peer_start
   changed_when: "'Already connected' not in _netbird_peer_start.stdout"
-
-- name: Record applied NetBird DNS setting
-  become: true
-  when: _netbird_peer_start.rc == 0
-  ansible.builtin.copy:
-    content: "{{ 'true' if (netbird_peer_disable_dns | bool) else 'false' }}\n"
-    dest: "{{ netbird_peer_disable_dns_state_file }}"
-    owner: root
-    group: root
-    mode: '0644'
 
 - name: Check for a resolvconf head file
   ansible.builtin.stat:

@@ -8,10 +8,10 @@ groups:
         labels:
           severity: critical
         annotations:
-          summary: "Node exporter on {{ $labels.host }} is unreachable"
+          summary: "Unix exporter on {{ $labels.host }} is unreachable"
           description: >-
-            Alloy on {{ $labels.host }} cannot scrape the local node_exporter
-            ({{ $labels.instance }}) for 5 minutes.
+            Alloy on {{ $labels.host }} cannot scrape the built-in unix
+            exporter ({{ $labels.instance }}) for 5 minutes.
 
       - alert: AlloySelfScrapeFailed
         expr: up{job="alloy"} == 0
