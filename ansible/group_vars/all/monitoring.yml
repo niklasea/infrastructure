@@ -12,11 +12,11 @@ monitoring_alert_recipient: "{{ vault_monitoring.alert_recipient }}"
 monitoring_alertmanager_smtp:
   host: "{{ vault_monitoring.smtp.host }}"
   port: "{{ vault_monitoring.smtp.port }}"
-  from: "{{ vault_monitoring.smtp.from }}"
+  from: "{{ vault_monitoring.smtp.username }}"
   username: "{{ vault_monitoring.smtp.username }}"
   password: "{{ vault_monitoring.smtp.password }}"
   require_tls: true
-  force_implicit_tls: false
+  force_implicit_tls: true
 monitoring_grafana_admin_password: "{{ vault_monitoring.grafana_admin_password }}"
 monitoring_grafana_secret_key: "{{ vault_monitoring.grafana_secret_key }}"
 monitoring_remote_write_password: "{{ vault_monitoring.remote_write_password }}"
