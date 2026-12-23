@@ -1,0 +1,8 @@
+---
+backup_monitoring_lib_dir: /usr/local/lib/backup-monitoring
+backup_monitoring_wrapper_dir: "{{ backup_monitoring_lib_dir }}/wrappers"
+backup_monitoring_state_dir: /var/lib/backup-monitoring
+backup_monitoring_textfile_dir: >-
+  {{ monitoring_agent_textfile_directory
+     | default('/var/lib/alloy/textfile_collector') }}
+backup_monitoring_journal_tag: backup-monitor

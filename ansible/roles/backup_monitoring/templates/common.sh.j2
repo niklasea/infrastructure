@@ -1,0 +1,238 @@
+#!/usr/bin/env bash
+# Shared backup result helpers. Sourced by backup wrappers; never changes
+# shell options so the wrapped backup command keeps its original semantics.
+
+BACKUP_MONITORING_STATE_DIR="{{ backup_monitoring_state_dir }}"
+BACKUP_MONITORING_TEXTFILE_DIR="{{ backup_monitoring_textfile_dir }}"
+BACKUP_MONITORING_JOURNAL_TAG="{{ backup_monitoring_journal_tag }}"
+BACKUP_MONITORING_TMP_FILE=""
+BACKUP_MONITORING_STATE_TMP_FILE=""
+BACKUP_MONITORING_NAME=""
+BACKUP_MONITORING_HOST=""
+BACKUP_MONITORING_STARTED_AT=""
+
+backup_monitoring_date_ms() {
+  if [ -x /usr/bin/date ]; then
+    /usr/bin/date -u +%s%3N
+  else
+    date -u +%s%3N
+  fi
+}
+
+backup_monitoring_is_uint() {
+  case "${1:-}" in
+    ''|*[!0-9]*) return 1 ;;
+    *) return 0 ;;
+  esac
+}
+
+backup_monitoring_valid_name() {
+  case "${1:-}" in
+    jellyfin|gitea|vaultwarden|vaultwarden_db|immich|home_assistant)
+      return 0
+      ;;
+    *)
+      return 1
+      ;;
+  esac
+}
+
+backup_monitoring_cleanup() {
+  local status=$?
+  trap - EXIT
+  if [ -n "${BACKUP_MONITORING_TMP_FILE:-}" ]; then
+    rm -f -- "$BACKUP_MONITORING_TMP_FILE" || true
+  fi
+  if [ -n "${BACKUP_MONITORING_STATE_TMP_FILE:-}" ]; then
+    rm -f -- "$BACKUP_MONITORING_STATE_TMP_FILE" || true
+  fi
+  exit "$status"
+}
+trap backup_monitoring_cleanup EXIT
+
+backup_monitoring_begin() {
+  local name="${1:-}"
+  local host="${2:-}"
+  if ! backup_monitoring_valid_name "$name"; then
+    printf 'backup-monitoring: invalid backup name: %s\n' "$name" >&2 || true
+    return 0
+  fi
+  BACKUP_MONITORING_NAME="$name"
+  BACKUP_MONITORING_HOST="$host"
+  local now
+  now="$(backup_monitoring_date_ms)"
+  if ! backup_monitoring_is_uint "$now"; then
+    printf 'backup-monitoring: failed to read started_at for %s\n' \
+      "$name" >&2 || true
+    now=""
+  fi
+  BACKUP_MONITORING_STARTED_AT="$now"
+  return 0
+}
+
+backup_monitoring_write_state() {
+  local name="$1"
+  local success_ms="$2"
+  local state_file="${BACKUP_MONITORING_STATE_DIR}/${name}.last_success_ms"
+  local tmp
+  if ! tmp="$(mktemp \
+    "${BACKUP_MONITORING_STATE_DIR}/.${name}.last_success_ms.tmp.XXXXXX")"; then
+    printf 'backup-monitoring: failed to create state temp for %s\n' \
+      "$name" >&2 || true
+    return 1
+  fi
+  BACKUP_MONITORING_STATE_TMP_FILE="$tmp"
+  if ! printf '%s\n' "$success_ms" > "$tmp"; then
+    printf 'backup-monitoring: failed to write state temp for %s\n' \
+      "$name" >&2 || true
+    rm -f -- "$tmp" || true
+    BACKUP_MONITORING_STATE_TMP_FILE=""
+    return 1
+  fi
+  if ! chmod 0600 -- "$tmp" || ! chown root:root -- "$tmp"; then
+    printf 'backup-monitoring: failed to set state permissions for %s\n' \
+      "$name" >&2 || true
+    rm -f -- "$tmp" || true
+    BACKUP_MONITORING_STATE_TMP_FILE=""
+    return 1
+  fi
+  if ! mv -f -- "$tmp" "$state_file"; then
+    printf 'backup-monitoring: failed to install state file for %s\n' \
+      "$name" >&2 || true
+    rm -f -- "$tmp" || true
+    BACKUP_MONITORING_STATE_TMP_FILE=""
+    return 1
+  fi
+  BACKUP_MONITORING_STATE_TMP_FILE=""
+  return 0
+}
+
+backup_monitoring_finish() {
+  local rc_arg="${1:-}"
+  local name="${BACKUP_MONITORING_NAME:-}"
+  local host="${BACKUP_MONITORING_HOST:-}"
+  if ! backup_monitoring_valid_name "$name"; then
+    printf 'backup-monitoring: finish called without valid begin\n' \
+      >&2 || true
+    return 0
+  fi
+
+  local exit_code
+  if backup_monitoring_is_uint "$rc_arg"; then
+    exit_code="$rc_arg"
+  else
+    printf 'backup-monitoring: non-numeric exit code %s for %s\n' \
+      "$rc_arg" "$name" >&2 || true
+    exit_code=1
+  fi
+  local status=success
+  if [ "$exit_code" -ne 0 ]; then
+    status=failure
+  fi
+
+  local finished_at
+  finished_at="$(backup_monitoring_date_ms)"
+  if ! backup_monitoring_is_uint "$finished_at"; then
+    printf 'backup-monitoring: failed to read finished_at for %s\n' \
+      "$name" >&2 || true
+    finished_at="${BACKUP_MONITORING_STARTED_AT:-0}"
+    if ! backup_monitoring_is_uint "$finished_at"; then
+      finished_at=0
+    fi
+  fi
+
+  local started_at="${BACKUP_MONITORING_STARTED_AT:-}"
+  if ! backup_monitoring_is_uint "$started_at"; then
+    started_at="$finished_at"
+  fi
+  local duration_ms=0
+  if [ "$finished_at" -ge "$started_at" ]; then
+    duration_ms=$((finished_at - started_at))
+  else
+    printf 'backup-monitoring: negative duration for %s, clamped to 0\n' \
+      "$name" >&2 || true
+  fi
+
+  local success_ms=""
+  if [ "$status" = "success" ]; then
+    success_ms="$finished_at"
+    backup_monitoring_write_state "$name" "$success_ms" || true
+  else
+    local state_file="${BACKUP_MONITORING_STATE_DIR}/${name}.last_success_ms"
+    if [ -r "$state_file" ]; then
+      local saved=""
+      IFS= read -r saved < "$state_file" || true
+      if backup_monitoring_is_uint "$saved"; then
+        success_ms="$saved"
+      else
+        printf 'backup-monitoring: ignoring invalid state file %s\n' \
+          "$state_file" >&2 || true
+      fi
+    fi
+  fi
+
+  local tmp
+  if tmp="$(mktemp \
+    "${BACKUP_MONITORING_TEXTFILE_DIR}/.backup_${name}.prom.tmp.XXXXXX")"; then
+    BACKUP_MONITORING_TMP_FILE="$tmp"
+    if {
+      printf '# HELP backup_last_run_timestamp_seconds Unix time of the last backup run finish in seconds.\n'
+      printf '# TYPE backup_last_run_timestamp_seconds gauge\n'
+      printf 'backup_last_run_timestamp_seconds{backup="%s"} %s.%03d\n' \
+        "$name" "$((finished_at / 1000))" "$((finished_at % 1000))"
+      if [ -n "$success_ms" ]; then
+        printf '# HELP backup_last_success_timestamp_seconds Unix time of the last successful backup run finish in seconds.\n'
+        printf '# TYPE backup_last_success_timestamp_seconds gauge\n'
+        printf 'backup_last_success_timestamp_seconds{backup="%s"} %s.%03d\n' \
+          "$name" "$((success_ms / 1000))" "$((success_ms % 1000))"
+      fi
+      printf '# HELP backup_last_run_exit_code Exit code of the last backup run.\n'
+      printf '# TYPE backup_last_run_exit_code gauge\n'
+      printf 'backup_last_run_exit_code{backup="%s"} %s\n' \
+        "$name" "$exit_code"
+      printf '# HELP backup_last_run_status Last backup run status (1 for the active status series).\n'
+      printf '# TYPE backup_last_run_status gauge\n'
+      printf 'backup_last_run_status{backup="%s",status="%s"} 1\n' \
+        "$name" "$status"
+      printf '# HELP backup_last_run_duration_seconds Duration of the last backup run in seconds.\n'
+      printf '# TYPE backup_last_run_duration_seconds gauge\n'
+      printf 'backup_last_run_duration_seconds{backup="%s"} %s.%03d\n' \
+        "$name" "$((duration_ms / 1000))" "$((duration_ms % 1000))"
+    } > "$tmp"; then
+      if ! chmod 0640 -- "$tmp" || ! chown root:alloy -- "$tmp"; then
+        printf 'backup-monitoring: failed to set textfile permissions for %s\n' \
+          "$name" >&2 || true
+        rm -f -- "$tmp" || true
+        BACKUP_MONITORING_TMP_FILE=""
+      elif ! mv -f -- "$tmp" \
+        "${BACKUP_MONITORING_TEXTFILE_DIR}/backup_${name}.prom"; then
+        printf 'backup-monitoring: failed to install textfile for %s\n' \
+          "$name" >&2 || true
+        rm -f -- "$tmp" || true
+        BACKUP_MONITORING_TMP_FILE=""
+      else
+        BACKUP_MONITORING_TMP_FILE=""
+      fi
+    else
+      printf 'backup-monitoring: failed to write textfile temp for %s\n' \
+        "$name" >&2 || true
+      rm -f -- "$tmp" || true
+      BACKUP_MONITORING_TMP_FILE=""
+    fi
+  else
+    printf 'backup-monitoring: failed to create textfile temp for %s\n' \
+      "$name" >&2 || true
+  fi
+
+  local payload
+  payload="$(printf \
+    '{"schema":"backup_result/v1","backup":"%s","host":"%s","status":"%s","exit_code":%s,"started_at":%s,"finished_at":%s,"duration_ms":%s}' \
+    "$name" "$host" "$status" "$exit_code" "$started_at" \
+    "$finished_at" "$duration_ms")"
+  if ! /usr/bin/logger -t "$BACKUP_MONITORING_JOURNAL_TAG" \
+    -p user.notice -- "$payload"; then
+    printf 'backup-monitoring: failed to log result for %s\n' \
+      "$name" >&2 || true
+  fi
+  return 0
+}

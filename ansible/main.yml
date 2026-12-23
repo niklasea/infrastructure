@@ -68,6 +68,8 @@
         name: home_assistant
     - ansible.builtin.import_role:
         name: opencode
+    - ansible.builtin.import_role:
+        name: backup_monitoring
   post_tasks:
     - name: Schedule backup to network drive
       become: true
@@ -79,26 +81,17 @@
         state: present
       loop:
         - name: Back up Jellyfin to network drive
-          job: >
-            /usr/bin/tar -zcf
-            {{ smb_mounts.backup_jellyfin.local_path }}/jellyfin.tar.gz
-            {{ jellyfin_config_dir }}
+          job: "{{ backup_monitoring_wrapper_dir }}/jellyfin"
         - name: "Back up Gitea to network drive"
-          job: >
-            /usr/bin/tar -czf
-            {{ smb_mounts.backup_gitea.local_path }}/gitea-dump.zip
-            {{ gitea_data_dir }}
+          job: "{{ backup_monitoring_wrapper_dir }}/gitea"
         - name: "Back up vaultwarden to network drive"
-          job: >
-            /usr/bin/tar -zcf
-            {{ smb_mounts.backup_vaultwarden.local_path }}/data.tar.gz
-            {{ vaultwarden_data_dir }}
+          job: "{{ backup_monitoring_wrapper_dir }}/vaultwarden"
 
     - name: Schedule Immich backup to network drive
       become: true
       ansible.builtin.cron:
         name: "Back up Immich to network drive"
-        job: "{{ immich_compose_dir }}/backup.sh"
+        job: "{{ backup_monitoring_wrapper_dir }}/immich"
         hour: 4
         minute: 0
         state: present
@@ -112,14 +105,7 @@
       become: true
       ansible.builtin.cron:
         name: "Back up Home Assistant to network drive"
-        job: >
-          test ! -f {{ home_assistant_config_dir }}/home-assistant_v2.db ||
-          /usr/bin/sqlite3 {{ home_assistant_config_dir }}/home-assistant_v2.db
-          ".backup '{{ home_assistant_config_dir }}/home-assistant_v2.backup'" &&
-          /usr/bin/tar -zcf
-          {{ smb_mounts.backup_home_assistant.local_path }}/homeassistant.tar.gz
-          --exclude='home-assistant_v2.db*'
-          {{ home_assistant_config_dir }}
+        job: "{{ backup_monitoring_wrapper_dir }}/home_assistant"
         hour: 4
         minute: 0
         state: present
@@ -127,10 +113,7 @@
       become: true
       ansible.builtin.cron:
         name: "Dump vaultwarden sqlite3 database to backup file"
-        job: >
-          /usr/bin/sqlite3
-          {{ vaultwarden_data_dir }}/db.sqlite3
-          ".backup '{{ vaultwarden_data_dir }}/backup.sqlite3'"
+        job: "{{ backup_monitoring_wrapper_dir }}/vaultwarden_db"
         hour: 3
         minute: 0
         state: present

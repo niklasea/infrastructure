@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+. "{{ backup_monitoring_lib_dir }}/common.sh"
+
+backup_monitoring_begin "immich" "{{ inventory_hostname }}"
+{{ immich_compose_dir }}/backup.sh
+rc=$?
+backup_monitoring_finish "$rc"
+exit "$rc"
