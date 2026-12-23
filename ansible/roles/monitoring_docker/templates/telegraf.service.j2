@@ -1,0 +1,28 @@
+[Unit]
+Description=Telegraf Docker Container Metrics Agent
+Wants=network-online.target docker.service
+After=network-online.target docker.service
+
+[Service]
+Type=simple
+User=telegraf
+Group=telegraf
+ExecStart=/usr/local/bin/telegraf --config {{ monitoring_docker_telegraf_config_file }}
+Restart=on-failure
+RestartSec=5s
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+SyslogIdentifier=telegraf
+
+[Install]
+WantedBy=multi-user.target

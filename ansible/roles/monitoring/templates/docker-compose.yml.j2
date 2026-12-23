@@ -19,6 +19,12 @@ services:
         limits:
           cpus: "{{ monitoring_prometheus_cpus }}"
           memory: "{{ monitoring_prometheus_memory_limit }}"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9090/-/healthy"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
     volumes:
       - "{{ monitoring_compose_dir }}/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro"
       - "{{ monitoring_compose_dir }}/prometheus/rules:/etc/prometheus/rules:ro"
@@ -44,6 +50,12 @@ services:
         limits:
           cpus: "{{ monitoring_alertmanager_cpus }}"
           memory: "{{ monitoring_alertmanager_memory_limit }}"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9093/-/healthy"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     environment:
       HOME: /tmp
     secrets:
@@ -68,6 +80,12 @@ services:
         limits:
           cpus: "{{ monitoring_grafana_cpus }}"
           memory: "{{ monitoring_grafana_memory_limit }}"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
     secrets:
       - grafana_admin_password
     volumes:

@@ -20,3 +20,4 @@ docker_daemon_address_pools:
   - base: "10.0.0.0/8"
     size: 26
 docker_daemon_userns_remap: "default"
+docker_daemon_metrics_addr: "127.0.0.1:{{ monitoring_docker_metrics_port | default(9323) }}"

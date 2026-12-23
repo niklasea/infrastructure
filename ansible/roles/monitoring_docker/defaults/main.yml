@@ -1,0 +1,26 @@
+---
+monitoring_docker_telegraf_version: "1.41.0"
+monitoring_docker_telegraf_arch_map:
+  x86_64: amd64
+  aarch64: arm64
+monitoring_docker_telegraf_checksums:
+  amd64: 8e10ad9f5e9fec08050bdefb435fb34618cc86fde6d0fabb0eae1ace3192ccdd
+  arm64: c7cc404ac022246f6a1d02b697954013a902366296943237b828b286602e1b5c
+
+monitoring_docker_telegraf_install_dir: "/usr/local/lib/telegraf-{{ monitoring_docker_telegraf_version }}"
+monitoring_docker_telegraf_staging_dir: "{{ monitoring_docker_telegraf_install_dir }}/.staging"
+monitoring_docker_telegraf_extract_dir: >-
+  {{ monitoring_docker_telegraf_staging_dir }}/extract-{{
+  monitoring_docker_telegraf_version }}-{{ _monitoring_docker_telegraf_arch }}
+monitoring_docker_telegraf_config_dir: /etc/telegraf
+monitoring_docker_telegraf_config_file: "{{ monitoring_docker_telegraf_config_dir }}/telegraf.conf"
+monitoring_docker_telegraf_listen_address: "127.0.0.1:{{ monitoring_docker_telegraf_port | default(9273) }}"
+
+monitoring_docker_socket_proxy_version: "1.14.0"
+monitoring_docker_socket_proxy_image: "ghcr.io/wollomatic/socket-proxy:{{ monitoring_docker_socket_proxy_version }}"
+monitoring_docker_socket_proxy_cpus: "0.1"
+monitoring_docker_socket_proxy_memory_limit: 64M
+
+monitoring_docker_compose_dir: "{{ docker_compose_dir }}/monitoring_docker"
+monitoring_docker_socket_dir: /run/docker-monitoring
+monitoring_docker_proxy_socket_path: "{{ monitoring_docker_socket_dir }}/docker.sock"
