@@ -3,8 +3,8 @@ monitoring_prometheus_port: 9090
 monitoring_alertmanager_port: 9093
 monitoring_grafana_port: 3000
 monitoring_grafana_domain: "grafana.{{ local_domain }}"
-# Private NetBird Custom DNS name for the Caddy remote-write receiver. There
-# is intentionally no public DNS record for this name.
+# Private NetBird peer DNS name (Extra DNS Label) for the Caddy remote-write
+# receiver. There is intentionally no public DNS record for this name.
 monitoring_remote_write_domain: "monitoring.overlay.{{ home_domain }}"
 monitoring_remote_write_username: prometheus
 

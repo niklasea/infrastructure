@@ -26,6 +26,9 @@
       --setup-key {{ netbird_peer_setup_key }}
       --management-url {{ 'https://%s/' | ansible.builtin.format(netbird_peer_domain) | ansible.builtin.quote }}
       --disable-dns={{ netbird_peer_disable_dns | lower }}
+      {%- if netbird_peer_extra_dns_labels | length > 0 %}
+      --extra-dns-labels {{ netbird_peer_extra_dns_labels | join(',') }}
+      {%- endif %}
       --dns-resolver-address {{ netbird_peer_dns_resolver_address | ansible.builtin.quote }}
   no_log: true
   register: _netbird_peer_start
