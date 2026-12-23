@@ -90,7 +90,6 @@ prometheus.scrape "alloy" {
   scrape_timeout = {{ monitoring_agent_scrape_timeout | to_json }}
   forward_to = [prometheus.remote_write.monitoring.receiver]
 }
-{% if monitoring_docker_enabled | default(false) | bool %}
 
 prometheus.scrape "docker_daemon" {
   targets = [
@@ -129,7 +128,6 @@ prometheus.scrape "telegraf" {
   scrape_timeout = {{ monitoring_agent_scrape_timeout | to_json }}
   forward_to = [prometheus.remote_write.monitoring.receiver]
 }
-{% endif %}
 
 prometheus.remote_write "monitoring" {
   endpoint {

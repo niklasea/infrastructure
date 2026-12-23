@@ -3,7 +3,11 @@ groups:
   - name: docker-alerts
     rules:
       - alert: DockerDaemonMetricsDown
-        expr: up{job="docker_daemon"} == 0
+        expr: >-
+          up{job="docker_daemon"} == 0
+          and on(host) max by (host) (
+            node_systemd_unit_state{job="node",name="docker.service"} >= 0
+          )
         for: 5m
         labels:
           severity: critical
@@ -14,7 +18,11 @@ groups:
             ({{ $labels.instance }}) for 5 minutes.
 
       - alert: TelegrafDown
-        expr: up{job="telegraf"} == 0
+        expr: >-
+          up{job="telegraf"} == 0
+          and on(host) max by (host) (
+            node_systemd_unit_state{job="node",name="docker.service"} >= 0
+          )
         for: 5m
         labels:
           severity: critical
