@@ -1,0 +1,73 @@
+---
+- name: Create backup monitoring directories
+  become: true
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner }}"
+    group: "{{ item.group }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - path: "{{ backup_monitoring_lib_dir }}"
+      owner: root
+      group: root
+      mode: '0755'
+    - path: "{{ backup_monitoring_wrapper_dir }}"
+      owner: root
+      group: root
+      mode: '0755'
+    - path: "{{ backup_monitoring_state_dir }}"
+      owner: root
+      group: root
+      mode: '0700'
+    - path: "{{ backup_monitoring_textfile_dir }}"
+      owner: root
+      group: alloy
+      mode: '0750'
+
+- name: Install backup monitoring helpers and wrappers
+  become: true
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    owner: "{{ item.owner }}"
+    group: "{{ item.group }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - src: common.sh.j2
+      dest: "{{ backup_monitoring_lib_dir }}/common.sh"
+      owner: root
+      group: root
+      mode: '0644'
+    - src: wrappers/jellyfin.sh.j2
+      dest: "{{ backup_monitoring_wrapper_dir }}/jellyfin"
+      owner: root
+      group: root
+      mode: '0755'
+    - src: wrappers/gitea.sh.j2
+      dest: "{{ backup_monitoring_wrapper_dir }}/gitea"
+      owner: root
+      group: root
+      mode: '0755'
+    - src: wrappers/vaultwarden.sh.j2
+      dest: "{{ backup_monitoring_wrapper_dir }}/vaultwarden"
+      owner: root
+      group: root
+      mode: '0755'
+    - src: wrappers/vaultwarden_db.sh.j2
+      dest: "{{ backup_monitoring_wrapper_dir }}/vaultwarden_db"
+      owner: root
+      group: root
+      mode: '0755'
+    - src: wrappers/immich.sh.j2
+      dest: "{{ backup_monitoring_wrapper_dir }}/immich"
+      owner: root
+      group: root
+      mode: '0755'
+    - src: wrappers/home_assistant.sh.j2
+      dest: "{{ backup_monitoring_wrapper_dir }}/home_assistant"
+      owner: root
+      group: root
+      mode: '0755'
+  loop_control:
+    label: "{{ item.dest }}"

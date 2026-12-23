@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+. "{{ backup_monitoring_lib_dir }}/common.sh"
+
+backup_monitoring_begin "jellyfin" "{{ inventory_hostname }}"
+/usr/bin/tar -zcf {{ smb_mounts.backup_jellyfin.local_path }}/jellyfin.tar.gz {{ jellyfin_config_dir }}
+rc=$?
+backup_monitoring_finish "$rc"
+exit "$rc"

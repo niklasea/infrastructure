@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+. "{{ backup_monitoring_lib_dir }}/common.sh"
+
+backup_monitoring_begin "home_assistant" "{{ inventory_hostname }}"
+test ! -f {{ home_assistant_config_dir }}/home-assistant_v2.db || /usr/bin/sqlite3 {{ home_assistant_config_dir }}/home-assistant_v2.db ".backup '{{ home_assistant_config_dir }}/home-assistant_v2.backup'" && /usr/bin/tar -zcf {{ smb_mounts.backup_home_assistant.local_path }}/homeassistant.tar.gz --exclude='home-assistant_v2.db*' {{ home_assistant_config_dir }}
+rc=$?
+backup_monitoring_finish "$rc"
+exit "$rc"

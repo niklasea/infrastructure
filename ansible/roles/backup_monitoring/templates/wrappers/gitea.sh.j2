@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+. "{{ backup_monitoring_lib_dir }}/common.sh"
+
+backup_monitoring_begin "gitea" "{{ inventory_hostname }}"
+/usr/bin/tar -czf {{ smb_mounts.backup_gitea.local_path }}/gitea-dump.zip {{ gitea_data_dir }}
+rc=$?
+backup_monitoring_finish "$rc"
+exit "$rc"

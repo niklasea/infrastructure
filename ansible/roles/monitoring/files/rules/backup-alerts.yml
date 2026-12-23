@@ -1,0 +1,146 @@
+---
+groups:
+  - name: backup-alerts
+    rules:
+      - alert: BackupFailed
+        expr: >-
+          backup_last_run_status{job="node",host="internal-docker",
+          backup=~"^(jellyfin|gitea|vaultwarden|vaultwarden_db|immich|home_assistant)$",
+          status="failure"} == 1
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Backup {{ $labels.backup }} failed on {{ $labels.host }}"
+          description: >-
+            Backup {{ $labels.backup }} on {{ $labels.host }} exited with a
+            non-zero status for 5 minutes. Check journald tag backup-monitor
+            on {{ $labels.host }} for the backup_result/v1 event; the alert
+            resolves after the next successful run.
+
+      - alert: BackupRunMissing
+        expr: >-
+          time() - backup_last_run_timestamp_seconds{job="node",
+          host="internal-docker",
+          backup=~"^(jellyfin|gitea|vaultwarden|vaultwarden_db|immich|home_assistant)$"}
+          > 26 * 3600
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Backup run missing for {{ $labels.backup }} on {{ $labels.host }}"
+          description: >-
+            No backup_last_run_timestamp_seconds sample has updated for
+            backup {{ $labels.backup }} on {{ $labels.host }} in over 26
+            hours.
+
+      - alert: BackupOverdue
+        expr: >-
+          time() - backup_last_success_timestamp_seconds{job="node",
+          host="internal-docker",
+          backup=~"^(jellyfin|gitea|vaultwarden|vaultwarden_db|immich|home_assistant)$"}
+          > 26 * 3600
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Backup overdue for {{ $labels.backup }} on {{ $labels.host }}"
+          description: >-
+            No successful backup has been recorded for backup
+            {{ $labels.backup }} on {{ $labels.host }} in over 26 hours.
+
+      - alert: BackupMetricsMissing
+        expr: >-
+          absent_over_time(backup_last_run_timestamp_seconds{job="node",
+          host="internal-docker",instance="internal-docker",
+          backup="jellyfin"}[5m]) == 1
+        for: 26h
+        labels:
+          severity: critical
+          host: internal-docker
+          backup: jellyfin
+        annotations:
+          summary: "Backup metrics missing for jellyfin on internal-docker"
+          description: >-
+            No backup_last_run_timestamp_seconds series has been reported for
+            backup jellyfin on internal-docker for 26 hours.
+
+      - alert: BackupMetricsMissing
+        expr: >-
+          absent_over_time(backup_last_run_timestamp_seconds{job="node",
+          host="internal-docker",instance="internal-docker",
+          backup="gitea"}[5m]) == 1
+        for: 26h
+        labels:
+          severity: critical
+          host: internal-docker
+          backup: gitea
+        annotations:
+          summary: "Backup metrics missing for gitea on internal-docker"
+          description: >-
+            No backup_last_run_timestamp_seconds series has been reported for
+            backup gitea on internal-docker for 26 hours.
+
+      - alert: BackupMetricsMissing
+        expr: >-
+          absent_over_time(backup_last_run_timestamp_seconds{job="node",
+          host="internal-docker",instance="internal-docker",
+          backup="vaultwarden"}[5m]) == 1
+        for: 26h
+        labels:
+          severity: critical
+          host: internal-docker
+          backup: vaultwarden
+        annotations:
+          summary: "Backup metrics missing for vaultwarden on internal-docker"
+          description: >-
+            No backup_last_run_timestamp_seconds series has been reported for
+            backup vaultwarden on internal-docker for 26 hours.
+
+      - alert: BackupMetricsMissing
+        expr: >-
+          absent_over_time(backup_last_run_timestamp_seconds{job="node",
+          host="internal-docker",instance="internal-docker",
+          backup="vaultwarden_db"}[5m]) == 1
+        for: 26h
+        labels:
+          severity: critical
+          host: internal-docker
+          backup: vaultwarden_db
+        annotations:
+          summary: "Backup metrics missing for vaultwarden_db on internal-docker"
+          description: >-
+            No backup_last_run_timestamp_seconds series has been reported for
+            backup vaultwarden_db on internal-docker for 26 hours.
+
+      - alert: BackupMetricsMissing
+        expr: >-
+          absent_over_time(backup_last_run_timestamp_seconds{job="node",
+          host="internal-docker",instance="internal-docker",
+          backup="immich"}[5m]) == 1
+        for: 26h
+        labels:
+          severity: critical
+          host: internal-docker
+          backup: immich
+        annotations:
+          summary: "Backup metrics missing for immich on internal-docker"
+          description: >-
+            No backup_last_run_timestamp_seconds series has been reported for
+            backup immich on internal-docker for 26 hours.
+
+      - alert: BackupMetricsMissing
+        expr: >-
+          absent_over_time(backup_last_run_timestamp_seconds{job="node",
+          host="internal-docker",instance="internal-docker",
+          backup="home_assistant"}[5m]) == 1
+        for: 26h
+        labels:
+          severity: critical
+          host: internal-docker
+          backup: home_assistant
+        annotations:
+          summary: "Backup metrics missing for home_assistant on internal-docker"
+          description: >-
+            No backup_last_run_timestamp_seconds series has been reported for
+            backup home_assistant on internal-docker for 26 hours.

@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+. "{{ backup_monitoring_lib_dir }}/common.sh"
+
+backup_monitoring_begin "vaultwarden_db" "{{ inventory_hostname }}"
+/usr/bin/sqlite3 {{ vaultwarden_data_dir }}/db.sqlite3 ".backup '{{ vaultwarden_data_dir }}/backup.sqlite3'"
+rc=$?
+backup_monitoring_finish "$rc"
+exit "$rc"

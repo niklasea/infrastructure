@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+. "{{ backup_monitoring_lib_dir }}/common.sh"
+
+backup_monitoring_begin "vaultwarden" "{{ inventory_hostname }}"
+/usr/bin/tar -zcf {{ smb_mounts.backup_vaultwarden.local_path }}/data.tar.gz {{ vaultwarden_data_dir }}
+rc=$?
+backup_monitoring_finish "$rc"
+exit "$rc"
