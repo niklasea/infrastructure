@@ -21,7 +21,6 @@
           - "{{ gateway_address }}"
       register: _proxmox_vm_infrastructure_bootstrap
       loop:
-        - terraform-agent
         - github-actions-agent
 
     - name: Refresh inventory to ensure new instances exist in inventory
@@ -39,24 +38,6 @@
         firewall_policies:
           - { chain: INPUT, policy: DROP }
           - { chain: FORWARD, policy: DROP }
-
-- name: Deploy Terraform agent
-  hosts: terraform-agent
-  tasks:
-    - ansible.builtin.include_role:
-        name: docker
-
-    - name: Start agent
-      become: true
-      community.docker.docker_container:
-        name: terraform-agent
-        image: hashicorp/tfc-agent:latest
-        state: started
-        restart_policy: unless-stopped
-        platform: linux/amd64
-        env:
-          TFC_AGENT_NAME: proxmox-terraform-agent
-          TFC_AGENT_TOKEN: "{{ vault_terraform_agent_token }}"
 
 - name: Deploy GitHub Actions runner
   hosts: github-actions-agent
