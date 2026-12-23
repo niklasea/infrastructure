@@ -29,6 +29,15 @@ terraform {
 
     # B2 rejects atomic lock writes; deployment concurrency prevents competing state writers.
   }
+
+  encryption {
+    state {
+      enforced = true
+    }
+    plan {
+      enforced = true
+    }
+  }
 }
 
 provider "proxmox" {
