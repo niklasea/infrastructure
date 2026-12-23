@@ -110,9 +110,11 @@
 - name: Hash remote-write password
   become: true
   ansible.builtin.shell:
-    cmd: >-
+    cmd: |
+      set -o pipefail
       printf '%s' "$MONITORING_REMOTE_WRITE_PASSWORD" |
-      docker run --rm -i {{ monitoring_caddy_image }} hash-password --algorithm bcrypt
+        docker run --rm -i {{ monitoring_caddy_image }} hash-password --algorithm bcrypt
+    executable: /bin/bash
   environment:
     MONITORING_REMOTE_WRITE_PASSWORD: "{{ monitoring_remote_write_password }}"
   changed_when: false
