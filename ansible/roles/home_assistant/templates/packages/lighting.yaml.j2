@@ -6,26 +6,31 @@ script:
     sequence:
       - if:
           - condition: state
-            entity_id: {{ home_assistant_entity_ids.living_room_light }}
+            entity_id: {{ home_assistant_styrbar.chair.entity }}
             state: "off"
         then:
           - service: light.turn_on
             target:
-              entity_id: {{ home_assistant_entity_ids.living_room_light }}
+              entity_id: {{ home_assistant_styrbar.chair.entity }}
             data:
-              brightness_pct: 100
+              brightness_pct: {{ home_assistant_styrbar.chair.evening_brightness_pct }}
               transition: 5
       - if:
           - condition: state
-            entity_id: {{ home_assistant_entity_ids.work_light }}
+            entity_id: {{ home_assistant_styrbar.work.entity }}
             state: "off"
         then:
           - service: light.turn_on
             target:
-              entity_id: {{ home_assistant_entity_ids.work_light }}
+              entity_id: {{ home_assistant_styrbar.work.entity }}
             data:
-              brightness_pct: 75
+              brightness_pct: {{ home_assistant_styrbar.work.evening_brightness_pct }}
               transition: 5
+      - service: input_select.select_option
+        target:
+          entity_id: input_select.styrbar_cycle
+        data:
+          option: "All on"
 
 automation:
   - id: living_room_lights_on_door_open
@@ -88,30 +93,96 @@ automation:
             data:
               transition: 5
 
-  - id: styrbar_living_room
-    alias: STYRBAR living room
-    use_blueprint:
-      path: jtosic/ikea_styrbar_z2m.yaml
-      input:
-        switch_remote: {{ home_assistant_styrbar.device_id }}
-        targets: {{ home_assistant_styrbar.targets | to_json }}
-        selected_target: input_number.styrbar_target
-        brightness_hold_active: input_boolean.styrbar_brightness_hold
-        force_brightness: false
-        brightness_pct: 50
-        repeat_delay: 200
-        brightness_step_pct: 5
-        blink_time: 100
+  - id: styrbar_side_buttons
+    alias: STYRBAR side buttons
+    mode: queued
+    max: 20
+    trigger:
+      - platform: device
+        device_id: {{ home_assistant_styrbar.device_id }}
+        domain: mqtt
+        type: action
+        subtype: arrow_left_click
+        id: arrow_left
+      - platform: device
+        device_id: {{ home_assistant_styrbar.device_id }}
+        domain: mqtt
+        type: action
+        subtype: arrow_right_click
+        id: arrow_right
+    action:
+      - choose:
+          - conditions:
+              - condition: trigger
+                id: arrow_left
+            sequence:
+              - service: input_select.select_option
+                target:
+                  entity_id: input_select.styrbar_cycle
+                data:
+                  option: "All on"
+              - service: light.turn_on
+                target:
+                  entity_id: {{ home_assistant_styrbar.chair.entity }}
+                data:
+                  brightness_pct: {{ home_assistant_styrbar.chair.evening_brightness_pct }}
+              - service: light.turn_on
+                target:
+                  entity_id: {{ home_assistant_styrbar.work.entity }}
+                data:
+                  brightness_pct: {{ home_assistant_styrbar.work.evening_brightness_pct }}
 
-input_number:
-  styrbar_target:
-    name: STYRBAR target
-    min: 0
-    max: {{ (home_assistant_styrbar.targets | length) - 1 }}
-    step: 1
-    mode: slider
+          - conditions:
+              - condition: trigger
+                id: arrow_right
+            sequence:
+              - variables:
+                  next_option: >-
+                    {% raw %}{{ {'All on': 'Chair only', 'Chair only': 'Work only'}.get(
+                       states('input_select.styrbar_cycle'), 'All on') }}{% endraw %}
 
-input_boolean:
-  styrbar_brightness_hold:
-    name: STYRBAR brightness hold
-    initial: off
+              - service: input_select.select_option
+                target:
+                  entity_id: input_select.styrbar_cycle
+                data:
+                  option: "{% raw %}{{ next_option }}{% endraw %}"
+              - choose:
+                  - conditions:
+                      - condition: template
+                        value_template: "{% raw %}{{ next_option == 'All on' }}{% endraw %}"
+                    sequence:
+                      - service: light.turn_on
+                        target:
+                          entity_id:
+                            - {{ home_assistant_styrbar.chair.entity }}
+                            - {{ home_assistant_styrbar.work.entity }}
+
+                  - conditions:
+                      - condition: template
+                        value_template: "{% raw %}{{ next_option == 'Chair only' }}{% endraw %}"
+                    sequence:
+                      - service: light.turn_on
+                        target:
+                          entity_id: {{ home_assistant_styrbar.chair.entity }}
+                      - service: light.turn_off
+                        target:
+                          entity_id: {{ home_assistant_styrbar.work.entity }}
+
+                  - conditions:
+                      - condition: template
+                        value_template: "{% raw %}{{ next_option == 'Work only' }}{% endraw %}"
+                    sequence:
+                      - service: light.turn_on
+                        target:
+                          entity_id: {{ home_assistant_styrbar.work.entity }}
+                      - service: light.turn_off
+                        target:
+                          entity_id: {{ home_assistant_styrbar.chair.entity }}
+
+input_select:
+  styrbar_cycle:
+    name: STYRBAR cycle
+    options:
+      - "All on"
+      - "Chair only"
+      - "Work only"

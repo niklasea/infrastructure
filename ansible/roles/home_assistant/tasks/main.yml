@@ -54,12 +54,15 @@
     label: "{{ item.dest }}"
   notify: restart_home_assistant
 
-# The kiann ZHA blueprint was replaced by the jtosic Zigbee2MQTT blueprint.
-- name: Remove obsolete ZHA STYRBAR blueprint
+# STYRBAR now uses a direct Zigbee2MQTT binding with HA handling side buttons.
+- name: Remove obsolete STYRBAR blueprints
   become: true
   ansible.builtin.file:
-    path: "{{ home_assistant_config_dir }}/blueprints/automation/kiann/styrbar_zha.yaml"
+    path: "{{ item }}"
     state: absent
+  loop:
+    - "{{ home_assistant_config_dir }}/blueprints/automation/kiann/styrbar_zha.yaml"
+    - "{{ home_assistant_config_dir }}/blueprints/automation/jtosic/ikea_styrbar_z2m.yaml"
   notify: restart_home_assistant
 
 - name: Add Docker compose file
