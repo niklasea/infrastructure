@@ -59,147 +59,59 @@ template:
              if has_value(source_entity) else none) or 'none' }}{% endraw %}
 
         set_hvac_mode:
-          - service: climate.set_hvac_mode
-            target:
-              entity_id: {{ ac.source_entity }}
-            data:
-              hvac_mode: "{% raw %}{{ hvac_mode }}{% endraw %}"
-          - service: script.{{ key }}_ac_retry
+          - service: script.{{ key }}_ac_set_state
             data:
               hvac_mode: "{% raw %}{{ hvac_mode }}{% endraw %}"
         set_temperature:
-          - service: climate.set_temperature
-            target:
-              entity_id: {{ ac.source_entity }}
+          - service: script.{{ key }}_ac_set_state
             data:
-              temperature: "{% raw %}{{ temperature }}{% endraw %}"
-          - service: script.{{ key }}_ac_retry
-            data:
-              temperature: "{% raw %}{{ temperature }}{% endraw %}"
+              temperature: "{% raw %}{{ temperature | default(0, true) }}{% endraw %}"
         set_fan_mode:
-          - service: climate.set_fan_mode
-            target:
-              entity_id: {{ ac.source_entity }}
-            data:
-              fan_mode: "{% raw %}{{ fan_mode }}{% endraw %}"
-          - service: script.{{ key }}_ac_retry
+          - service: script.{{ key }}_ac_set_state
             data:
               fan_mode: "{% raw %}{{ fan_mode }}{% endraw %}"
         set_swing_mode:
-          - service: climate.set_swing_mode
-            target:
-              entity_id: {{ ac.source_entity }}
-            data:
-              swing_mode: "{% raw %}{{ swing_mode }}{% endraw %}"
-          - service: script.{{ key }}_ac_retry
+          - service: script.{{ key }}_ac_set_state
             data:
               swing_mode: "{% raw %}{{ swing_mode }}{% endraw %}"
         set_preset_mode:
-          - service: climate.set_preset_mode
-            target:
-              entity_id: {{ ac.source_entity }}
+          - service: script.{{ key }}_ac_set_state
             data:
-              preset_mode: "{% raw %}{{ preset_mode }}{% endraw %}"
-          - service: script.{{ key }}_ac_retry
-            data:
-              preset_mode: "{% raw %}{{ preset_mode }}{% endraw %}"
+              preset: "{% raw %}{{ preset_mode }}{% endraw %}"
 {% endfor %}
 script:
 {% for key, ac in home_assistant_ac.items() %}
-  {{ key }}_ac_retry:
-    alias: Retry {{ ac.name }}
+  {{ key }}_ac_set_state:
+    alias: Set {{ ac.name }} state
     mode: restart
     fields:
       hvac_mode:
-        description: HVAC mode to resend to {{ ac.name }}.
+        description: HVAC mode to set on {{ ac.name }}.
       temperature:
-        description: Temperature to resend to {{ ac.name }}.
+        description: Temperature to set on {{ ac.name }}.
       fan_mode:
-        description: Fan mode to resend to {{ ac.name }}.
+        description: Fan mode to set on {{ ac.name }}.
       swing_mode:
-        description: Swing mode to resend to {{ ac.name }}.
-      preset_mode:
-        description: Preset mode to resend to {{ ac.name }}.
+        description: Swing mode to set on {{ ac.name }}.
+      preset:
+        description: Preset to set on {{ ac.name }}.
     sequence:
-      - variables:
-          source_entity: {{ ac.source_entity }}
-      - repeat:
-          count: {{ home_assistant_ac_retries }}
-          sequence:
-            - delay:
-                seconds: {{ home_assistant_ac_retry_delay }}
-            - if:
-                - condition: template
-                  value_template: >-
-                    {% raw %}{{ has_value(source_entity) }}{% endraw %}
-
-              then:
-                - choose:
-                    - conditions:
-                        - condition: template
-                          value_template: >-
-                            {% raw %}{{ hvac_mode is defined and hvac_mode not in ['unknown', 'unavailable'] }}{% endraw %}
-
-                      sequence:
-                        - service: climate.set_hvac_mode
-                          target:
-                            entity_id: {{ ac.source_entity }}
-                          data:
-                            hvac_mode: >-
-                              {% raw %}{{ hvac_mode }}{% endraw %}
-
-                    - conditions:
-                        - condition: template
-                          value_template: >-
-                            {% raw %}{{ temperature is defined and temperature not in ['unknown', 'unavailable'] }}{% endraw %}
-
-                      sequence:
-                        - service: climate.set_temperature
-                          target:
-                            entity_id: {{ ac.source_entity }}
-                          data:
-                            temperature: >-
-                              {% raw %}{{ temperature }}{% endraw %}
-
-                    - conditions:
-                        - condition: template
-                          value_template: >-
-                            {% raw %}{{ fan_mode is defined and fan_mode not in ['unknown', 'unavailable'] }}{% endraw %}
-
-                      sequence:
-                        - service: climate.set_fan_mode
-                          target:
-                            entity_id: {{ ac.source_entity }}
-                          data:
-                            fan_mode: >-
-                              {% raw %}{{ fan_mode }}{% endraw %}
-
-                    - conditions:
-                        - condition: template
-                          value_template: >-
-                            {% raw %}{{ swing_mode is defined and swing_mode not in ['unknown', 'unavailable'] }}{% endraw %}
-
-                      sequence:
-                        - service: climate.set_swing_mode
-                          target:
-                            entity_id: {{ ac.source_entity }}
-                          data:
-                            swing_mode: >-
-                              {% raw %}{{ swing_mode }}{% endraw %}
-
-                    - conditions:
-                        - condition: template
-                          value_template: >-
-                            {% raw %}{{ preset_mode is defined and preset_mode not in ['unknown', 'unavailable'] }}{% endraw %}
-
-                      sequence:
-                        - service: climate.set_preset_mode
-                          target:
-                            entity_id: {{ ac.source_entity }}
-                          data:
-                            preset_mode: >-
-                              {% raw %}{{ preset_mode }}{% endraw %}
-
+{% for attempt in range(home_assistant_ac_attempts) %}
+      - service: {{ ac.set_state_service }}
+{% if not loop.last %}
+        continue_on_error: true
+{% endif %}
+        data:
+          mode: "{% raw %}{{ hvac_mode | default('') | upper }}{% endraw %}"
+          temperature: "{% raw %}{{ temperature | default(0, true) }}{% endraw %}"
+          fan_mode: "{% raw %}{{ fan_mode | default('') | upper }}{% endraw %}"
+          swing_mode: "{% raw %}{{ swing_mode | default('') | upper }}{% endraw %}"
+          preset: "{% raw %}{{ preset | default('') | upper }}{% endraw %}"
+{% if not loop.last %}
+      - delay:
+          seconds: {{ home_assistant_ac_retry_delay }}
+{% endif %}
+{% endfor %}
 {% endfor %}
 automation:
   - id: downstairs_ac_on_arrival
@@ -218,29 +130,12 @@ automation:
         entity_id: {{ home_assistant_ac.downstairs.source_entity }}
         state: "off"
     action:
-      - service: climate.set_temperature
-        target:
-          entity_id: {{ home_assistant_ac.downstairs.source_entity }}
+      - service: script.downstairs_ac_set_state
         data:
+          hvac_mode: cool
           temperature: {{ home_assistant_ac.downstairs.temperature }}
-      - service: climate.set_fan_mode
-        target:
-          entity_id: {{ home_assistant_ac.downstairs.source_entity }}
-        data:
           fan_mode: {{ home_assistant_ac.downstairs.fan_mode }}
-      - service: climate.set_swing_mode
-        target:
-          entity_id: {{ home_assistant_ac.downstairs.source_entity }}
-        data:
           swing_mode: "{{ home_assistant_ac.downstairs.swing_mode }}"
-      - service: climate.set_hvac_mode
-        target:
-          entity_id: {{ home_assistant_ac.downstairs.source_entity }}
-        data:
-          hvac_mode: cool
-      - service: script.downstairs_ac_retry
-        data:
-          hvac_mode: cool
 
   - id: upstairs_ac_on_night
     alias: Upstairs AC on at night when home
@@ -266,29 +161,12 @@ automation:
         entity_id: {{ home_assistant_ac.upstairs.source_entity }}
         state: "off"
     action:
-      - service: climate.set_temperature
-        target:
-          entity_id: {{ home_assistant_ac.upstairs.source_entity }}
+      - service: script.upstairs_ac_set_state
         data:
+          hvac_mode: cool
           temperature: {{ home_assistant_ac.upstairs.temperature }}
-      - service: climate.set_fan_mode
-        target:
-          entity_id: {{ home_assistant_ac.upstairs.source_entity }}
-        data:
           fan_mode: {{ home_assistant_ac.upstairs.fan_mode }}
-      - service: climate.set_swing_mode
-        target:
-          entity_id: {{ home_assistant_ac.upstairs.source_entity }}
-        data:
           swing_mode: "{{ home_assistant_ac.upstairs.swing_mode }}"
-      - service: climate.set_hvac_mode
-        target:
-          entity_id: {{ home_assistant_ac.upstairs.source_entity }}
-        data:
-          hvac_mode: cool
-      - service: script.upstairs_ac_retry
-        data:
-          hvac_mode: cool
 
   - id: upstairs_ac_off_noon
     alias: Upstairs AC off at noon
@@ -306,10 +184,7 @@ automation:
               - "unavailable"
               - "unknown"
     action:
-      - service: climate.turn_off
-        target:
-          entity_id: {{ home_assistant_ac.upstairs.source_entity }}
-      - service: script.upstairs_ac_retry
+      - service: script.upstairs_ac_set_state
         data:
           hvac_mode: "off"
 
@@ -331,10 +206,7 @@ automation:
               - "unavailable"
               - "unknown"
     action:
-      - service: climate.turn_off
-        target:
-          entity_id: {{ ac.source_entity }}
-      - service: script.{{ key }}_ac_retry
+      - service: script.{{ key }}_ac_set_state
         data:
           hvac_mode: "off"
 {% endfor %}
