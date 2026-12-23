@@ -7,21 +7,23 @@ variable "proxmox_api_token" {
   sensitive = true
 }
 variable "proxmox_username" {
-  type      = string
-  sensitive = true
+  type = string
 }
 variable "proxmox_password" {
   type      = string
   sensitive = true
 }
 variable "proxmox_url" {
-  type = string
+  type      = string
+  sensitive = true
 }
 variable "proxmox_node_name" {
-  type = string
+  type      = string
+  sensitive = true
 }
 variable "proxmox_searchdomain" {
-  type = string
+  type      = string
+  sensitive = true
 }
 
 # Global OS Config

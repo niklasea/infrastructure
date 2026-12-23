@@ -6,12 +6,18 @@ on:
       - main
   workflow_dispatch:
 
+concurrency:
+  group: terraform-deploy
+  cancel-in-progress: false
+
 permissions: {}
 
 jobs:
   terraform:
-    name: Provision with Terraform
-    runs-on: ubuntu-latest
+    name: Provision with OpenTofu
+    runs-on: self-hosted
+    environment: production
+    if: ${{ github.ref_name == github.event.repository.default_branch }}
     permissions:
       contents: read
     defaults:
@@ -24,34 +30,73 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v3
+      - name: Setup OpenTofu
+        uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
         with:
-          cli_config_credentials_token: ${{ secrets.TERRAFORM_API_TOKEN }}
+          tofu_version: 1.13.11
 
-      - name: Terraform Init
-        run: terraform init -input=false
+      - name: OpenTofu Init
+        env: &tofu_env
+          AWS_ACCESS_KEY_ID: ${{ secrets.BACKBLAZE_TOFU_STATE_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKBLAZE_TOFU_STATE_KEY_SECRET }}
+          TF_VAR_hcloud_token: ${{ secrets.TF_VAR_HCLOUD_TOKEN }}
+          TF_VAR_proxmox_api_token: ${{ secrets.TF_VAR_PROXMOX_API_TOKEN }}
+          TF_VAR_proxmox_username: ${{ vars.TF_VAR_PROXMOX_USERNAME }}
+          TF_VAR_proxmox_password: ${{ secrets.TF_VAR_PROXMOX_PASSWORD }}
+          TF_VAR_proxmox_url: ${{ secrets.TF_VAR_PROXMOX_URL }}
+          TF_VAR_proxmox_node_name: ${{ secrets.TF_VAR_PROXMOX_NODE_NAME }}
+          TF_VAR_proxmox_searchdomain: ${{ secrets.TF_VAR_PROXMOX_SEARCHDOMAIN }}
+          TF_VAR_hcloud_servers: ${{ vars.TF_VAR_HCLOUD_SERVERS }}
+          TF_VAR_proxmox_vms: ${{ vars.TF_VAR_PROXMOX_VMS }}
+          TF_ENCRYPTION: |-
+            method "unencrypted" "migrate" {}
 
-      - name: Terraform Validate
-        run: terraform validate -no-color
+            key_provider "pbkdf2" "main" {
+              passphrase = "${{ secrets.TOFU_STATE_PASSPHRASE }}"
+            }
 
-      - name: Terraform Plan
+            method "aes_gcm" "main" {
+              keys = key_provider.pbkdf2.main
+            }
+
+            state {
+              method = method.aes_gcm.main
+              fallback {
+                method = method.unencrypted.migrate
+              }
+            }
+
+            plan {
+              method = method.aes_gcm.main
+              fallback {
+                method = method.unencrypted.migrate
+              }
+            }
+        run: tofu init -input=false
+
+      - name: OpenTofu Validate
+        run: tofu validate -no-color
+
+      - name: OpenTofu Plan
         id: plan
-        run: terraform plan -no-color -input=false -out=tfplan -detailed-exitcode
+        env: *tofu_env
+        run: tofu plan -no-color -input=false -out="${{ runner.temp }}/terraform.tfplan" -detailed-exitcode
         continue-on-error: true # Allow exit code 2 (meaning changes exist) to continue.
 
-      - name: Check Terraform plan status
+      - name: Check OpenTofu plan status
         # If the plan failed with a real error (exit code 1), fail the pipeline.
         if: steps.plan.outputs.exitcode == '1'
         run: exit 1
 
-      - name: Terraform Apply
+      - name: OpenTofu Apply
         if: ${{ steps.plan.outputs.exitcode == '2' && github.ref_name == github.event.repository.default_branch }}
-        run: terraform apply -input=false tfplan
+        env: *tofu_env
+        run: tofu apply -input=false "${{ runner.temp }}/terraform.tfplan"
 
   ansible:
     name: Configure with Ansible
     runs-on: self-hosted
+    environment: production
     needs: terraform
     permissions:
       contents: read
