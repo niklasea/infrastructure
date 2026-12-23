@@ -204,6 +204,18 @@ caddy_blocks:
           reverse_proxy 127.0.0.1:{{ monitoring_prometheus_port }}
       }
 
+      @loki_push {
+          method POST
+          path /loki/api/v1/push
+      }
+
+      handle @loki_push {
+          basic_auth {
+              {{ monitoring_remote_write_username }} {{ monitoring_remote_write_password_hash }}
+          }
+          reverse_proxy 127.0.0.1:{{ monitoring_loki_port }}
+      }
+
       handle {
           respond 404
       }
