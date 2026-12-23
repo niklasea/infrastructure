@@ -20,10 +20,6 @@
         name: smb_mount
     - ansible.builtin.import_role:
         name: monitoring_agent
-      when:
-        - inventory_hostname not in groups.get('role_netbird', [])
-        - inventory_hostname not in groups.get('role_infrastructure_bootstrap', [])
-        - inventory_hostname not in groups.get('role_zone_guest', [])
 
 - name: Configure overlay networking
   ansible.builtin.import_playbook: overlay_networking.yml

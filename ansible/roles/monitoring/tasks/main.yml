@@ -107,23 +107,11 @@
     mode: '0600'
   no_log: true
 
-- name: Hash remote-write password
-  become: true
-  ansible.builtin.shell:
-    cmd: |
-      set -o pipefail
-      printf '%s' "$MONITORING_REMOTE_WRITE_PASSWORD" |
-        docker run --rm -i {{ monitoring_caddy_image }} hash-password --algorithm bcrypt
-    executable: /bin/bash
-  environment:
-    MONITORING_REMOTE_WRITE_PASSWORD: "{{ monitoring_remote_write_password }}"
-  changed_when: false
-  no_log: true
-  register: _monitoring_remote_write_password_hash
-
 - name: Set remote-write password hash
   ansible.builtin.set_fact:
-    monitoring_remote_write_password_hash: "{{ _monitoring_remote_write_password_hash.stdout | trim }}"
+    monitoring_remote_write_password_hash: >-
+      {{ monitoring_remote_write_password
+         | password_hash('bcrypt', salt=(monitoring_remote_write_password | hash('sha256'))[:22]) }}
   no_log: true
 
 - name: Start monitoring stack
