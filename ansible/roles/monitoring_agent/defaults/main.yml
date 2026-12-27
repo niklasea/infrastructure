@@ -1,0 +1,37 @@
+---
+monitoring_agent_version: "1.23.0"
+monitoring_agent_arch_map:
+  x86_64: amd64
+  aarch64: arm64
+monitoring_agent_checksums:
+  amd64: 4f29754be839b01d336fc5cc1432a78f8e8c1dc6b827cc92d9f5adfcea5a7863
+  arm64: 82e611a85d32abc4976975c536e86ed9b0130d37474c760bb403f3122f039aeb
+
+monitoring_agent_install_dir: "/usr/local/lib/alloy-{{ monitoring_agent_version }}"
+monitoring_agent_config_dir: /etc/alloy
+monitoring_agent_config_file: "{{ monitoring_agent_config_dir }}/config.alloy"
+monitoring_agent_password_file: "{{ monitoring_agent_config_dir }}/remote_write_password"
+monitoring_agent_data_dir: /var/lib/alloy
+monitoring_agent_textfile_directory: "{{ monitoring_agent_data_dir }}/textfile_collector"
+monitoring_agent_http_listen_address: 127.0.0.1:12345
+monitoring_agent_remote_write_url: "https://{{ monitoring_remote_write_domain }}/api/v1/write"
+monitoring_agent_scrape_interval: 15s
+monitoring_agent_scrape_timeout: 10s
+
+# Keep the allowlist narrow: only core units whose failure needs attention.
+monitoring_agent_systemd_unit_include: >-
+  ^(containerd|cron|crond|docker|netbird|netfilter-persistent|qemu-guest-agent|ssh|sshd|systemd-timesyncd)[.]service$
+# Do not inherit distribution defaults that hide /mnt (including SMB mounts).
+monitoring_agent_filesystem_mount_points_exclude: >-
+  ^/(dev|proc|run/credentials/.+|sys|var/lib/docker/.+|var/lib/containerd/.+|var/lib/containers/storage/.+)($|/)
+monitoring_agent_filesystem_fs_types_exclude: >-
+  ^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|ramfs|rpc_pipefs|securityfs|selinuxfs|squashfs|erofs|sysfs|tracefs|tmpfs)$
+# Keep physical, bond, VLAN, and tunnel/uplink devices; drop loopback and
+# container/CNI-only interfaces.
+monitoring_agent_netdev_device_exclude: >-
+  ^(lo|veth.*|docker.*|br-.*|virbr.*|cni.*|flannel.*|cali.*|vxlan.*|weave.*|kube-.*|lxc.*|lxd.*|podman.*)$
+
+# Bound the local remote_write WAL to roughly the last 15 minutes.
+monitoring_agent_wal_truncate_frequency: 5m
+monitoring_agent_wal_min_keepalive_time: 5m
+monitoring_agent_wal_max_keepalive_time: 15m

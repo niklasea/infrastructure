@@ -1,0 +1,30 @@
+---
+# Generated from the Ansible inventory on every deploy. Do not edit by hand.
+{% set excluded_hosts = ['vyos', 'localhost']
+  + groups.get('role_netbird', [])
+  + groups.get('role_infrastructure_bootstrap', [])
+  + groups.get('role_zone_guest', []) %}
+{% set monitored_hosts = [] %}
+{% for host in groups['all'] | default([]) | sort %}
+{% if host not in excluded_hosts %}
+{% set _ = monitored_hosts.append(host) %}
+{% endif %}
+{% endfor %}
+groups:
+  - name: host-telemetry-absence
+{% if monitored_hosts %}
+    rules:
+{% for host in monitored_hosts %}
+      - alert: HostTelemetryMissing
+        expr: absent_over_time(up{job="alloy",host={{ host | to_json }}}[{{ monitoring_absence_window }}]) == 1
+        for: {{ monitoring_absence_for }}
+        labels:
+          severity: critical
+          host: {{ host | to_json }}
+        annotations:
+          summary: {{ ("Host telemetry missing for " ~ host) | to_json }}
+          description: {{ ("No Alloy telemetry has been received from " ~ host ~ " within the last " ~ monitoring_absence_window ~ "; the host may be down, off the NetBird overlay, or its agent stopped.") | to_json }}
+{% endfor %}
+{% else %}
+    rules: []
+{% endif %}

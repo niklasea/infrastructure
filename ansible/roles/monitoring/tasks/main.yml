@@ -1,0 +1,129 @@
+---
+- name: Create monitoring directories
+  become: true
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - path: "{{ monitoring_compose_dir }}"
+      mode: '0755'
+    - path: "{{ monitoring_compose_dir }}/secrets"
+      mode: '0700'
+    - path: "{{ monitoring_compose_dir }}/prometheus"
+      mode: '0755'
+    - path: "{{ monitoring_compose_dir }}/prometheus/rules"
+      mode: '0755'
+    - path: "{{ monitoring_compose_dir }}/alertmanager"
+      mode: '0755'
+    - path: "{{ monitoring_compose_dir }}/grafana"
+      mode: '0755'
+    - path: "{{ monitoring_compose_dir }}/grafana/provisioning"
+      mode: '0755'
+    - path: "{{ monitoring_compose_dir }}/grafana/provisioning/datasources"
+      mode: '0755'
+    - path: "{{ monitoring_compose_dir }}/grafana/provisioning/dashboards"
+      mode: '0755'
+    - path: "{{ monitoring_compose_dir }}/grafana/dashboards"
+      mode: '0755'
+
+- name: Render monitoring configuration
+  become: true
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "{{ monitoring_compose_dir }}/{{ item.dest }}"
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - src: docker-compose.yml.j2
+      dest: docker-compose.yml
+      mode: '0640'
+    - src: prometheus.yml.j2
+      dest: prometheus/prometheus.yml
+      mode: '0644'
+    - src: alertmanager.yml.j2
+      dest: alertmanager/alertmanager.yml
+      mode: '0644'
+    - src: absence-rules.yml.j2
+      dest: prometheus/rules/absence-rules.yml
+      mode: '0644'
+    - src: grafana-environment.j2
+      dest: grafana-env
+      mode: '0600'
+      no_log: true
+  loop_control:
+    label: "{{ item.dest }}"
+  no_log: "{{ item.no_log | default(false) }}"
+  register: _monitoring_config
+
+- name: Copy monitoring rules and Grafana provisioning
+  become: true
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: "{{ monitoring_compose_dir }}/{{ item.dest }}"
+    owner: root
+    group: root
+    mode: '0644'
+  loop:
+    - src: rules/host-alerts.yml
+      dest: prometheus/rules/host-alerts.yml
+    - src: rules/monitoring-alerts.yml
+      dest: prometheus/rules/monitoring-alerts.yml
+    - src: grafana/provisioning/datasources/prometheus.yml
+      dest: grafana/provisioning/datasources/prometheus.yml
+    - src: grafana/provisioning/dashboards/dashboards.yml
+      dest: grafana/provisioning/dashboards/dashboards.yml
+    - src: dashboards/overview.json
+      dest: grafana/dashboards/overview.json
+    - src: dashboards/host.json
+      dest: grafana/dashboards/host.json
+  loop_control:
+    label: "{{ item.dest }}"
+  register: _monitoring_static
+
+- name: Write Alertmanager SMTP password
+  become: true
+  ansible.builtin.copy:
+    content: "{{ monitoring_alertmanager_smtp.password }}"
+    dest: "{{ monitoring_compose_dir }}/secrets/alertmanager_smtp_password"
+    owner: "{{ (docker_remap_user | int) + 65534 }}"
+    group: "{{ (docker_remap_user | int) + 65534 }}"
+    mode: '0600'
+  no_log: true
+  register: _monitoring_smtp_secret
+
+# Grafana only applies GF_SECURITY_ADMIN_PASSWORD when it creates the initial
+# admin user, so changing this secret later does not rotate an existing password.
+- name: Write Grafana admin password
+  become: true
+  ansible.builtin.copy:
+    content: "{{ monitoring_grafana_admin_password }}"
+    dest: "{{ monitoring_compose_dir }}/secrets/grafana_admin_password"
+    owner: "{{ (docker_remap_user | int) + 472 }}"
+    group: "{{ docker_remap_user | int }}"
+    mode: '0600'
+  no_log: true
+
+- name: Set remote-write password hash
+  ansible.builtin.set_fact:
+    monitoring_remote_write_password_hash: >-
+      {{ monitoring_remote_write_password
+         | password_hash('bcrypt', salt=(monitoring_remote_write_password | hash('sha256'))[:22]) }}
+  no_log: true
+
+- name: Start monitoring stack
+  become: true
+  community.docker.docker_compose_v2:
+    project_src: "{{ monitoring_compose_dir }}"
+    state: "present"
+    pull: "always"
+    recreate: >-
+      {{ 'always' if (
+        _monitoring_config is changed or
+        _monitoring_static is changed or
+        _monitoring_smtp_secret is changed
+      ) else 'auto' }}
+    remove_orphans: true
