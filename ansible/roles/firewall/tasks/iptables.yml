@@ -6,6 +6,8 @@
     table: "{{ item.table | default(omit) }}"
     chain: "{{ item.chain | default('INPUT') }}"
     jump: "{{ item.rule | default('ACCEPT') }}"
+    action: "{{ item.action | default(omit) }}"
+    rule_num: "{{ item.rule_num | default(omit) }}"
     ctstate: "{{ item.ctstate | default(omit) }}"
     source: "{{ item.src | default(omit) }}"
     in_interface: "{{ item.in_interface | default(omit) }}"

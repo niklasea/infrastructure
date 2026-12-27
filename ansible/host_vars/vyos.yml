@@ -7,7 +7,7 @@ vyos_users:
     password: "{{ vault_deployment_credentials.password }}"
     ssh_public_key: "{{ (ansible_ssh_public_key | ansible.builtin.split(' '))[1] }}"
     ssh_public_key_type: "{{ (ansible_ssh_public_key | ansible.builtin.split(' '))[0] }}"
-vyos_dhcp_dns_addresses: "{{ dhcp_dns_addresses }}"
+vyos_dns_server_addresses: "{{ dns_server_addresses }}"
 vyos_dns_forwarding_allow_from:
   - "{{ vpn_network_ipv4['network'] }}"
 vyos_local_domain: "{{ local_domain }}"
@@ -17,11 +17,20 @@ vyos_local_interfaces:
     vlan: 10
     subnet: "{{ internal_network_ipv4 }}"
     static_leases: "{{ infrastructure_hosts | ansible.builtin.dict2items | selectattr('value.ipv4_address', 'defined') | selectattr('value.ipv4_address', 'ansible.utils.in_network', internal_network_ipv4) | ansible.builtin.items2dict }}"
+    dhcp_dns_servers: "{{ internal_client_dns_servers }}"
+    dhcp_server_dns_servers:
+      dns01:
+        - "{{ gateway_address }}"
+      dns02:
+        - "{{ gateway_address }}"
+      internal-docker: "{{ internal_server_dns_servers }}"
   - device: eth1
     name: PUBLIC
     vlan: 20
     subnet: "{{ public_network_ipv4 }}"
     static_leases: "{{ infrastructure_hosts | ansible.builtin.dict2items | selectattr('value.ipv4_address', 'defined') | selectattr('value.ipv4_address', 'ansible.utils.in_network', public_network_ipv4) | ansible.builtin.items2dict }}"
+    # Public VLAN hosts only servers; every lease inherits the gateway fallback.
+    dhcp_dns_servers: "{{ public_client_dns_servers }}"
     firewall_rules_ipv4:
       in: |
         set firewall name PUBLIC-IN-v4 default-action 'reject'
@@ -67,6 +76,7 @@ vyos_local_interfaces:
     name: GUEST
     vlan: 90
     subnet: "{{ guest_network_ipv4 }}"
+    dhcp_dns_servers: "{{ internal_client_dns_servers }}"
     firewall_rules_ipv4:
       in: |
         set firewall name GUEST-IN-v4 default-action 'reject'

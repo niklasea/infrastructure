@@ -4,12 +4,21 @@ public_network_ipv4: '172.21.2.0/24'
 guest_network_ipv4: '172.21.9.0/24'
 
 gateway_address: "{{ internal_network_ipv4 | ansible.utils.ipaddr('1') | ansible.utils.ipaddr('address') }}"
+public_gateway_address: "{{ public_network_ipv4 | ansible.utils.ipaddr('1') | ansible.utils.ipaddr('address') }}"
 
 home_domain: "{{ vault_home_domain }}"
 local_domain: "internal.{{ home_domain }}"
-dhcp_dns_addresses:
+# Internal DNS servers are shared by router firewall groups and WireGuard.
+# DHCP advertisements use the per-VLAN lists below.
+dns_server_addresses:
   - "{{ infrastructure_hosts['dns01']['ipv4_address'] }}"
   - "{{ infrastructure_hosts['dns02']['ipv4_address'] }}"
+# Internal normal clients use only the internal DNS servers; managed servers
+# get the VLAN gateway as a fallback. The public VLAN is server-only and every
+# lease inherits the public gateway fallback.
+internal_client_dns_servers: "{{ dns_server_addresses }}"
+internal_server_dns_servers: "{{ dns_server_addresses + [gateway_address] }}"
+public_client_dns_servers: "{{ dns_server_addresses + [public_gateway_address] }}"
 
 dns_server_conditional_forwarding:
   - domain: "{{ local_domain }}"
@@ -47,7 +56,7 @@ vpn_network_ipv4:
   local_address: "{{ infrastructure_hosts['internal-docker']['ipv4_address'] }}"
   peer_networks:
     - '192.168.50.0/24'
-wireguard_client_dns_servers: "{{ dhcp_dns_addresses }}"
+wireguard_client_dns_servers: "{{ dns_server_addresses }}"
 
 wifi_pass: "{{ vault_wifi_pass }}"
 

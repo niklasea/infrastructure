@@ -25,6 +25,75 @@
       dest: "{{ dns_server_compose_dir }}/docker-compose.yml"
   register: _dns_server_configuration_files
 
+# The boot-ordering unit was removed so blocky starts independently of
+# NetBird; stop and remove it on hosts that still have it enabled.
+- name: Check for retired NetBird DNS boot service
+  become: true
+  ansible.builtin.stat:
+    path: /etc/systemd/system/netbird-dns.service
+  register: _dns_server_retired_netbird_dns
+
+- name: Stop and disable retired NetBird DNS boot service
+  become: true
+  when: _dns_server_retired_netbird_dns.stat.exists
+  ansible.builtin.systemd_service:
+    name: netbird-dns
+    state: stopped
+    enabled: false
+
+- name: Remove retired NetBird DNS boot service
+  become: true
+  when: _dns_server_retired_netbird_dns.stat.exists
+  ansible.builtin.file:
+    path: /etc/systemd/system/netbird-dns.service
+    state: absent
+  notify: Reload systemd
+
+# Blocky now binds the wildcard port, so release a legacy NetBird overlay
+# listener before Compose starts; the peer role runs again in the overlay play.
+- name: Check for an existing NetBird profile
+  become: true
+  ansible.builtin.stat:
+    path: /var/lib/netbird/default.json
+  register: _dns_server_netbird_profile
+
+- name: Read the existing NetBird profile
+  become: true
+  when: _dns_server_netbird_profile.stat.exists
+  ansible.builtin.slurp:
+    src: /var/lib/netbird/default.json
+  register: _dns_server_netbird_profile_content
+  no_log: true
+
+- name: Decide whether the NetBird resolver listener must move off port 53
+  ansible.builtin.set_fact:
+    _dns_server_netbird_resolver_changed: >-
+      {%- set current = (_dns_server_netbird_profile_content.content | b64decode | from_json)
+         if _dns_server_netbird_profile.stat.exists else {} -%}
+      {{ _dns_server_netbird_profile.stat.exists and
+         current.get('CustomDNSAddress', '') !=
+         (netbird_peer_dns_resolver_address | default('127.0.0.1:5053')) }}
+  no_log: true
+
+- name: Disconnect NetBird to release the legacy resolver listener
+  become: true
+  when: _dns_server_netbird_resolver_changed | bool
+  ansible.builtin.command:
+    cmd: netbird down
+  register: _dns_server_netbird_down
+  failed_when: false
+  changed_when: _dns_server_netbird_down.rc == 0
+
+- name: Reconnect NetBird with the loopback resolver
+  become: true
+  when: _dns_server_netbird_resolver_changed | bool
+  ansible.builtin.command:
+    cmd: >-
+      netbird up --disable-dns=false
+      --dns-resolver-address
+      {{ netbird_peer_dns_resolver_address | default('127.0.0.1:5053') | ansible.builtin.quote }}
+  changed_when: true
+
 - name: Start DNS server
   become: true
   community.docker.docker_compose_v2:

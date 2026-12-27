@@ -1,4 +1,8 @@
 ---
+# Containers cannot use the host loopback NetBird resolver because Docker strips
+# loopback nameservers. Use the internal DNS servers with the VLAN gateway
+# fallback; public-VLAN Docker hosts can use public_client_dns_servers.
+docker_daemon_dns: "{{ internal_server_dns_servers }}"
 # Only NetBird overlay clients may reach OpenCode.
 opencode_allowed_network: 100.64.0.0/10
 opencode_port: 49374
