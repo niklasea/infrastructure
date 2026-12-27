@@ -32,30 +32,6 @@
   register: _netbird_peer_profile_content
   no_log: true
 
-# netbird up silently ignores flags when already connected, so changed DNS
-# settings need a disconnect to release the old resolver listener.
-- name: Decide whether NetBird needs a reconnect for changed DNS settings
-  ansible.builtin.set_fact:
-    _netbird_peer_reconnect: >-
-      {%- set current = (_netbird_peer_profile_content.content | b64decode | from_json)
-         if _netbird_peer_profile.stat.exists else {} -%}
-      {{ _netbird_peer_profile.stat.exists and (
-           current.get('CustomDNSAddress', '') != netbird_peer_dns_resolver_address or
-           current.get('DisableDNS', false) != (netbird_peer_disable_dns | bool) or
-           (current.get('DNSLabels') or []) != (netbird_peer_extra_dns_labels | list)
-         ) }}
-  no_log: true
-
-- name: Disconnect NetBird before applying changed DNS settings
-  become: true
-  when: _netbird_peer_reconnect | bool
-  ansible.builtin.command:
-    cmd: netbird down
-  register: _netbird_peer_down
-  # The daemon may already be idle on a fresh host; a failed down is harmless.
-  failed_when: false
-  changed_when: _netbird_peer_down.rc == 0
-
 - name: Gather service facts
   become: true
   ansible.builtin.service_facts:
@@ -95,11 +71,53 @@
     mode: '0644'
   register: _netbird_peer_resolved_fallback
 
+- name: Remove systemd-resolved fallback resolvers
+  become: true
+  when: >-
+    not (_netbird_peer_systemd_resolved_active | bool and
+    netbird_peer_dns_fallback_servers | length > 0)
+  ansible.builtin.file:
+    path: /etc/systemd/resolved.conf.d/netbird-fallback.conf
+    state: absent
+  register: _netbird_peer_resolved_fallback_removed
+
+- name: Decide whether the systemd-resolved fallback configuration changed
+  ansible.builtin.set_fact:
+    _netbird_peer_resolved_fallback_changed: >-
+      {{ _netbird_peer_systemd_resolved_active | bool and (
+           (_netbird_peer_resolved_fallback is defined and _netbird_peer_resolved_fallback is changed) or
+           (_netbird_peer_resolved_fallback_removed is defined and _netbird_peer_resolved_fallback_removed is changed)
+         ) }}
+
+# netbird up silently ignores flags when already connected, so changed DNS
+# settings need a disconnect to release the old resolver listener. A
+# systemd-resolved restart also drops NetBird's runtime per-link DNS settings.
+- name: Decide whether NetBird needs a reconnect for changed DNS settings
+  ansible.builtin.set_fact:
+    _netbird_peer_reconnect: >-
+      {%- set current = (_netbird_peer_profile_content.content | b64decode | from_json)
+         if _netbird_peer_profile.stat.exists else {} -%}
+      {{ _netbird_peer_profile.stat.exists and (
+           current.get('CustomDNSAddress', '') != netbird_peer_dns_resolver_address or
+           current.get('DisableDNS', false) != (netbird_peer_disable_dns | bool) or
+           (current.get('DNSLabels') or []) != (netbird_peer_extra_dns_labels | list) or
+           _netbird_peer_resolved_fallback_changed | bool
+         ) }}
+  no_log: true
+
+- name: Disconnect NetBird before applying changed DNS settings
+  become: true
+  when: _netbird_peer_reconnect | bool
+  ansible.builtin.command:
+    cmd: netbird down
+  register: _netbird_peer_down
+  # The daemon may already be idle on a fresh host; a failed down is harmless.
+  failed_when: false
+  changed_when: _netbird_peer_down.rc == 0
+
 - name: Apply systemd-resolved fallback configuration
   become: true
-  when:
-    - _netbird_peer_resolved_fallback is defined
-    - _netbird_peer_resolved_fallback is changed
+  when: _netbird_peer_resolved_fallback_changed | bool
   ansible.builtin.systemd_service:
     name: systemd-resolved
     state: restarted
