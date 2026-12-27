@@ -11,8 +11,7 @@ on:
       - .github/scripts/resolve-opencode-version.py
       - ansible/dockerfiles/opencode/**
       - ansible/dockerfiles/rea/**
-      - ansible/roles/opencode/vars/main.yml
-      - ansible/roles/opencode/files/rea-image-tag.py
+      - ansible/roles/opencode/**
   pull_request:
     paths:
       - .github/workflows/build_opencode.yml
@@ -20,8 +19,7 @@ on:
       - .github/scripts/resolve-opencode-version.py
       - ansible/dockerfiles/opencode/**
       - ansible/dockerfiles/rea/**
-      - ansible/roles/opencode/vars/main.yml
-      - ansible/roles/opencode/files/rea-image-tag.py
+      - ansible/roles/opencode/**
   schedule:
     # Weekly rebuild from the latest OpenCode V2 release.
     - cron: "17 4 * * 1"
@@ -34,8 +32,8 @@ on:
         type: string
 
 concurrency:
-  # Do not cancel an in-flight build: deployment pulls the content-tagged REA
-  # image and retries until this workflow publishes it.
+  # Do not cancel an in-flight build: deployment may pull the moving image tag
+  # while this workflow publishes it.
   group: build-opencode-${{ github.ref }}
   cancel-in-progress: false
 
@@ -50,7 +48,6 @@ jobs:
       opencode_version: ${{ steps.opencode.outputs.version }}
       rea_version: ${{ steps.rea.outputs.version }}
       rea_families: ${{ steps.rea.outputs.families }}
-      rea_tag: ${{ steps.rea.outputs.tag }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -71,17 +68,13 @@ jobs:
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
-      - name: Read REA build settings
+      - name: Read REA settings
         id: rea
         run: |
-          version="$(sed -n 's/^opencode_rea_build_version:[[:space:]]*//p' ansible/roles/opencode/vars/main.yml | head -n 1 | sed 's/[[:space:]]*#.*$//' | tr -d "\"'")"
-          families="$(sed -n 's/^opencode_rea_build_tool_families:[[:space:]]*//p' ansible/roles/opencode/vars/main.yml | head -n 1 | sed 's/[[:space:]]*#.*$//' | tr -d "\"'")"
-          tag="$(python3 ansible/roles/opencode/files/rea-image-tag.py ansible/dockerfiles/rea/dockerfile "$version" "$families")"
-          {
-            echo "version=$version"
-            echo "families=$families"
-            echo "tag=$tag"
-          } >> "$GITHUB_OUTPUT"
+          version="$(sed -n 's/^opencode_rea_version:[[:space:]]*//p' ansible/roles/opencode/defaults/main.yml | head -n 1 | sed 's/[[:space:]]*#.*$//' | tr -d "\"'")"
+          families="$(sed -n 's/^opencode_rea_tool_families:[[:space:]]*//p' ansible/roles/opencode/defaults/main.yml | head -n 1 | sed 's/[[:space:]]*#.*$//' | tr -d "\"'")"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "families=$families" >> "$GITHUB_OUTPUT"
 
   build:
     name: Build OpenCode image
@@ -137,7 +130,7 @@ jobs:
     uses: ./.github/workflows/push_docker_image.yml
     with:
       image_name: ghcr.io/niklasea/rea
-      custom_tag: ${{ needs.resolve.outputs.rea_tag }}
+      custom_tag: ${{ needs.resolve.outputs.rea_version }}
       custom_tag_enable: ${{ github.ref == 'refs/heads/main' }}
       context: ansible/dockerfiles/rea
       file: ansible/dockerfiles/rea/dockerfile

@@ -43,10 +43,10 @@ opencode_memory_limit: "4G"
 
 # REA runs in a separate container so its tools cannot read OpenCode's
 # credentials, home, or the rest of the workspace. Stage files for analysis
-# under opencode_rea_workspace_dir. The build inputs live in vars/main.yml so
-# inventory overrides here cannot change the tag the workflow publishes.
+# under opencode_rea_workspace_dir. The build workflow passes this version to
+# both images.
 opencode_rea_enabled: true
-opencode_rea_version: "{{ opencode_rea_build_version }}"
+opencode_rea_version: "7.0.0"
 opencode_rea_service_name: rea
 opencode_rea_port: 8765
 # REA state and temporary Ghidra data live on the OpenCode data image so they
@@ -55,18 +55,7 @@ opencode_rea_home_dir: "{{ opencode_data_dir }}/rea"
 opencode_rea_workspace_dir: "{{ opencode_workspace_dir }}/rea-workspace"
 # Advertise families relevant to the installed engines. Individual tools that
 # need optional external binaries report themselves unavailable at call time.
-opencode_rea_tool_families: "{{ opencode_rea_build_tool_families }}"
-# Both sides derive the tag from vars/main.yml and the REA Dockerfile bytes with
-# the same helper script, so the workflow publishes the tag this service pulls.
-opencode_rea_image_tag: >-
-  {{ lookup(
-    'ansible.builtin.pipe',
-    (['python3',
-      role_path ~ '/files/rea-image-tag.py',
-      role_path ~ '/../../dockerfiles/rea/dockerfile',
-      opencode_rea_build_version,
-      opencode_rea_build_tool_families] | map('quote') | join(' '))
-  ) | trim }}
+opencode_rea_tool_families: "session,direct,enhanced,native,artifact,electron,javascript-runtime,application"
 
 # Environment variables exposed to the OpenCode server container. Empty values
 # are omitted.
