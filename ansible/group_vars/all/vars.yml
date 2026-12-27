@@ -49,9 +49,8 @@ caddy_cloudflare_api_token: "{{ vault_cloudflare.zone_key }}"
 netbird_peer_domain: "netbird.{{ home_domain }}"
 netbird_peer_setup_key: "{{ vault_netbird.peer_setup_key }}"
 vpn_network_ipv4:
-  # The former 172.21.0.0/24 is split into the existing VPN subnet
-  # (172.21.0.0/26) and the point-to-point DNS tunnel from the SG router to
-  # kubernetes-sin (172.21.0.64/26).
+  # VPN traffic uses 172.21.0.0/26; the point-to-point DNS tunnel from the SG
+  # router to kubernetes-sin uses 172.21.0.64/26.
   network: '172.21.0.0/26'
   dns_tunnel_network: '172.21.0.64/26'
   local_address: "{{ infrastructure_hosts['internal-docker']['ipv4_address'] }}"
