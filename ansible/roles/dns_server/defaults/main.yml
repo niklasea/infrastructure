@@ -1,7 +1,6 @@
 ---
 dns_server_compose_dir: /etc/compose/dns_server
-# Bind the IPv4 wildcard so Docker accepts whatever overlay address exists
-# without recreating the container; access is restricted in DOCKER-USER.
+# Publish on the IPv4 wildcard; firewall DOCKER-USER rules restrict access.
 dns_server_listen_addresses:
   - '0.0.0.0'
 dns_server_upstream_servers:

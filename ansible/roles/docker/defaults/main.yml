@@ -21,7 +21,6 @@ docker_daemon_address_pools:
     size: 26
 docker_daemon_userns_remap: "default"
 docker_daemon_metrics_addr: "127.0.0.1:{{ monitoring_docker_metrics_port | default(9323) }}"
-# Optional container resolvers. Docker strips host loopback resolvers, so
-# hosts using an internal resolver must set the VLAN DNS list with the router
-# gateway as fallback.
+# Optional container DNS. Docker strips host loopback nameservers, so hosts
+# relying on the host loopback resolver must set explicit container resolvers.
 docker_daemon_dns: []
