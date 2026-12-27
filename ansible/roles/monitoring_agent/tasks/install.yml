@@ -1,0 +1,21 @@
+---
+- name: Add the Grafana repository
+  become: true
+  ansible.builtin.deb822_repository:
+    name: grafana
+    types: deb
+    uris: https://apt.grafana.com
+    suites: stable
+    components: main
+    architectures:
+      - amd64
+      - arm64
+    signed_by: https://apt.grafana.com/gpg-full.key
+  register: _monitoring_agent_alloy_repository
+
+- name: Install Grafana Alloy
+  become: true
+  ansible.builtin.apt:
+    name: "alloy={{ monitoring_agent_version }}-1"
+    state: present
+    update_cache: "{{ _monitoring_agent_alloy_repository is changed }}"
