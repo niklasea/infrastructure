@@ -72,8 +72,7 @@ opencode_orchestrator_effort: max
 opencode_implementer_model: command-code/deepseek-v4.1-flash
 opencode_implementer_effort: high
 opencode_explore_effort: low
-# The lane finds the defects, so it runs on a different model family than the
-# implementer that wrote the code; the refuter and fixer use the implementer model.
+# The review finds defects, so it runs on a different model family than the implementer that wrote the code.
 opencode_review_lane_model: command-code/muse-ember-1.1
 opencode_review_lane_effort: high
 # Each fallback list is a complete preference order starting with the role's

@@ -89,7 +89,7 @@ set service dhcp-server shared-network-name {{ interface.name }} subnet '{{ inte
 set service dhcp-server shared-network-name {{ interface.name }} domain-name '{{ vyos_local_domain }}'
 set service dhcp-server shared-network-name {{ interface.name }} domain-search '{{ vyos_local_domain }}'
 set service dhcp-server shared-network-name {{ interface.name }} ntp-server '{{ current_interface_gateway }}'
-{% for address in vyos_dhcp_dns_addresses %}
+{% for address in interface.dhcp_dns_servers | default([]) %}
 set service dhcp-server shared-network-name {{ interface.name }} name-server '{{ address }}'
 {% endfor %}
 {% if interface.static_leases is defined %}
@@ -98,7 +98,8 @@ set service dhcp-server shared-network-name {{ interface.name }} name-server '{{
 set service dhcp-server shared-network-name {{ interface.name }} subnet '{{ interface.subnet }}' static-mapping '{{ client_name }}' ip-address '{{ values.ipv4_address }}'
 set service dhcp-server shared-network-name {{ interface.name }} subnet '{{ interface.subnet }}' static-mapping '{{ client_name }}' mac-address '{{ values.hardware_address }}'
 {% endif %}
-{% if values.ipv4_address is in vyos_dhcp_dns_addresses %}
+{# DNS servers must not depend on the service they host for boot-time resolution. #}
+{% if values.ipv4_address is in vyos_dns_server_addresses %}
 set service dhcp-server shared-network-name {{ interface.name }} subnet '{{ interface.subnet }}' static-mapping '{{ client_name }}' static-mapping-parameters "option domain-name-servers {{ current_interface_gateway }};"
 {% endif %}
 {% endfor %}
@@ -125,7 +126,7 @@ set firewall all-ping 'enable'
 comment firewall all-ping 'Process IPv4 ICMP echo requests - must be enabled in order for the router to respond when pinged'
 set firewall broadcast-ping 'disable'
 set firewall config-trap 'disable'
-{% for address in vyos_dhcp_dns_addresses %}
+{% for address in vyos_dns_server_addresses %}
 set firewall group address-group LOCAL-DNS address '{{ address }}'
 {% endfor %}
 set firewall group network-group LOCAL-NETWORKS network '10.0.0.0/8'

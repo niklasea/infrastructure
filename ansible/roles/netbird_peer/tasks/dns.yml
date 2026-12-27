@@ -1,0 +1,81 @@
+---
+- name: Detect active systemd-resolved
+  ansible.builtin.set_fact:
+    _netbird_peer_systemd_resolved_active: >-
+      {{ ((ansible_facts['services'] | default({})).get('systemd-resolved.service', {})
+          | default({})).get('state', 'stopped') == 'running' }}
+
+# NetBird's local resolver must stay first. Public fallback resolvers follow it
+# only on hosts explicitly configured for them, never on internal hosts.
+- name: Decide whether to configure systemd-resolved fallback resolvers
+  ansible.builtin.set_fact:
+    _netbird_peer_resolved_fallback_enabled: >-
+      {{ _netbird_peer_systemd_resolved_active | bool and
+         not netbird_peer_disable_dns | bool and
+         netbird_peer_dns_fallback_servers | length > 0 }}
+
+- name: Configure systemd-resolved fallback resolvers
+  become: true
+  when: _netbird_peer_resolved_fallback_enabled | bool
+  block:
+    - name: Create systemd-resolved drop-in directory
+      ansible.builtin.file:
+        path: /etc/systemd/resolved.conf.d
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Write systemd-resolved fallback drop-in
+      ansible.builtin.copy:
+        dest: /etc/systemd/resolved.conf.d/netbird-fallback.conf
+        content: |
+          [Resolve]
+          DNS={{ (['127.0.0.1'] + netbird_peer_dns_fallback_servers) | join(' ') }}
+        owner: root
+        group: root
+        mode: '0644'
+      register: _netbird_peer_resolved_fallback
+
+- name: Remove systemd-resolved fallback drop-in
+  become: true
+  when: not (_netbird_peer_resolved_fallback_enabled | bool)
+  ansible.builtin.file:
+    path: /etc/systemd/resolved.conf.d/netbird-fallback.conf
+    state: absent
+  register: _netbird_peer_resolved_fallback_removed
+
+- name: Decide whether the systemd-resolved fallback configuration changed
+  ansible.builtin.set_fact:
+    _netbird_peer_resolved_fallback_changed: >-
+      {{ _netbird_peer_systemd_resolved_active | bool and (
+           (_netbird_peer_resolved_fallback is defined and _netbird_peer_resolved_fallback is changed) or
+           (_netbird_peer_resolved_fallback_removed is defined and _netbird_peer_resolved_fallback_removed is changed)
+         ) }}
+
+- name: Check for a resolvconf configuration directory
+  ansible.builtin.stat:
+    path: /etc/resolvconf/resolv.conf.d
+  register: _netbird_peer_resolvconf_dir
+
+- name: Point the host stub at NetBird
+  become: true
+  when:
+    - not netbird_peer_disable_dns
+    - _netbird_peer_resolvconf_dir.stat.exists
+  ansible.builtin.copy:
+    dest: /etc/resolvconf/resolv.conf.d/head
+    # NetBird does not always update resolvconf itself; this makes the host use
+    # its local resolver first, followed by any configured fallback resolvers.
+    content: |
+      nameserver 127.0.0.1
+      {% for address in netbird_peer_dns_fallback_servers -%}
+      nameserver {{ address }}
+      {% endfor %}
+    owner: root
+    group: root
+    mode: '0644'
+
+- name: Record resolvconf configuration directory
+  ansible.builtin.set_fact:
+    _netbird_peer_resolvconf_dir_exists: "{{ _netbird_peer_resolvconf_dir.stat.exists }}"

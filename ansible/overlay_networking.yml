@@ -81,43 +81,17 @@
 - name: Configure Hetzner DNS servers
   hosts: hcloud,!role_netbird
   tasks:
-    - name: Refresh network facts after the overlay joins
-      ansible.builtin.setup:
-        gather_subset: [network]
+    - ansible.builtin.include_role:
+        name: docker
+
+    - ansible.builtin.import_role:
+        name: firewall
+      vars:
+        firewall_rules:
+          - { chain: DOCKER-USER, rule: ACCEPT, src: '100.64.0.0/10', port: 53, proto: tcp, comment: Allow overlay DNS requests }
+          - { chain: DOCKER-USER, rule: ACCEPT, src: '100.64.0.0/10', port: 53, proto: udp, comment: Allow overlay DNS requests }
+          - { chain: DOCKER-USER, rule: DROP, port: 53, proto: tcp, comment: Drop external DNS requests }
+          - { chain: DOCKER-USER, rule: DROP, port: 53, proto: udp, comment: Drop external DNS requests }
 
     - ansible.builtin.import_role:
         name: dns_server
-
-    - name: Install NetBird DNS boot service
-      become: true
-      ansible.builtin.copy:
-        dest: /etc/systemd/system/netbird-dns.service
-        owner: root
-        group: root
-        mode: '644'
-        content: |
-          [Unit]
-          Description=Start blocky after the NetBird overlay
-          Wants=network-online.target docker.service netbird.service
-          After=network-online.target docker.service netbird.service
-          StartLimitIntervalSec=0
-
-          [Service]
-          Type=oneshot
-          RemainAfterExit=yes
-          ExecStartPre=/usr/bin/timeout 60 /bin/sh -c 'until /usr/bin/netbird status --check ready >/dev/null 2>&1; do sleep 2; done'
-          ExecStart=/usr/bin/docker compose -f {{ dns_server_compose_dir }}/docker-compose.yml up -d --wait
-          Restart=on-failure
-          RestartSec=5
-
-          [Install]
-          WantedBy=multi-user.target
-      register: _netbird_dns_service
-
-    - name: Enable NetBird DNS boot service
-      become: true
-      ansible.builtin.systemd:
-        name: netbird-dns
-        enabled: true
-        daemon_reload: true
-        state: "{{ 'restarted' if _netbird_dns_service is changed else 'started' }}"

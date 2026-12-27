@@ -11,7 +11,7 @@ global:
   resolve_timeout: 5m
 
 route:
-  receiver: email
+  receiver: 'null'
   group_by:
     - alertname
     - host
@@ -27,12 +27,16 @@ route:
       group_wait: 10s
       group_interval: 1m
       repeat_interval: 1h
+    - receiver: email
+      matchers:
+        - 'severity="error"'
 
 receivers:
   - name: email
     email_configs:
       - to: {{ monitoring_alert_recipient | to_json }}
         send_resolved: true
+  - name: 'null'
 
 inhibit_rules:
   - source_matchers:
@@ -77,3 +81,9 @@ inhibit_rules:
     equal:
       - host
       - container_name
+  - source_matchers:
+      - 'alertname="ProxmoxStorageSpaceCritical"'
+    target_matchers:
+      - 'alertname="ProxmoxStorageSpaceLowWarning"'
+    equal:
+      - id
