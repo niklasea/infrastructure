@@ -1,2 +1,5 @@
 ---
+# Keep port 53 free for blocky; NetBird's local resolver listens on loopback at
+# netbird_peer_dns_resolver_address.
 netbird_peer_disable_dns: false
+netbird_peer_dns_resolver_address: "127.0.0.1:5053"

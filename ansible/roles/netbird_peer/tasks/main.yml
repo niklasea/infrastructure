@@ -18,6 +18,60 @@
     - { name: net.ipv4.ip_forward, value: '1' }
     - { name: net.ipv6.conf.all.forwarding, value: '1' }
 
+- name: Check for an existing NetBird profile
+  become: true
+  ansible.builtin.stat:
+    path: /var/lib/netbird/default.json
+  register: _netbird_peer_profile
+
+- name: Read the existing NetBird profile
+  become: true
+  when: _netbird_peer_profile.stat.exists
+  ansible.builtin.slurp:
+    src: /var/lib/netbird/default.json
+  register: _netbird_peer_profile_content
+  no_log: true
+
+- name: Gather service facts
+  become: true
+  ansible.builtin.service_facts:
+
+- name: Configure NetBird DNS files
+  ansible.builtin.include_tasks: dns.yml
+
+# netbird up ignores flags while already connected, so changed DNS settings need
+# a disconnect to release the old resolver listener. Restarting
+# systemd-resolved also drops NetBird's runtime per-link DNS settings.
+- name: Decide whether an existing NetBird peer needs a reconnect
+  ansible.builtin.set_fact:
+    _netbird_peer_reconnect: >-
+      {%- set current = (_netbird_peer_profile_content.content | b64decode | from_json)
+         if _netbird_peer_profile.stat.exists else {} -%}
+      {{ _netbird_peer_profile.stat.exists and (
+           current.get('CustomDNSAddress', '') != netbird_peer_dns_resolver_address or
+           current.get('DisableDNS', false) != (netbird_peer_disable_dns | bool) or
+           (current.get('DNSLabels') or []) != (netbird_peer_extra_dns_labels | list) or
+           _netbird_peer_resolved_fallback_changed | bool
+         ) }}
+  no_log: true
+
+- name: Disconnect NetBird before applying changed DNS settings
+  become: true
+  when: _netbird_peer_reconnect | bool
+  ansible.builtin.command:
+    cmd: netbird down
+  register: _netbird_peer_down
+  # The daemon may already be idle; a failed down is harmless.
+  failed_when: false
+  changed_when: _netbird_peer_down.rc == 0
+
+- name: Restart systemd-resolved after fallback configuration changes
+  become: true
+  when: _netbird_peer_resolved_fallback_changed | bool
+  ansible.builtin.systemd_service:
+    name: systemd-resolved
+    state: restarted
+
 - name: Start Netbird
   become: true
   ansible.builtin.command:
@@ -26,41 +80,17 @@
       --setup-key {{ netbird_peer_setup_key }}
       --management-url {{ 'https://%s/' | ansible.builtin.format(netbird_peer_domain) | ansible.builtin.quote }}
       --disable-dns={{ netbird_peer_disable_dns | lower }}
-      {%- if netbird_peer_extra_dns_labels | length > 0 %}
-      --extra-dns-labels {{ netbird_peer_extra_dns_labels | join(',') }}
-      {%- endif %}
+      --extra-dns-labels {{ netbird_peer_extra_dns_labels | join(',') | ansible.builtin.quote }}
       --dns-resolver-address {{ netbird_peer_dns_resolver_address | ansible.builtin.quote }}
   no_log: true
   register: _netbird_peer_start
   changed_when: "'Already connected' not in _netbird_peer_start.stdout"
 
-- name: Check for a resolvconf head file
-  ansible.builtin.stat:
-    path: /etc/resolvconf/resolv.conf.d/head
-  register: _netbird_peer_resolvconf_head
-
-- name: Point the host stub at NetBird
-  become: true
-  when:
-    - not netbird_peer_disable_dns
-    - _netbird_peer_resolvconf_head.stat.exists
-  ansible.builtin.copy:
-    dest: /etc/resolvconf/resolv.conf.d/head
-    # NetBird does not always update resolvconf itself; this makes the host use
-    # its local resolver while keeping a public fallback.
-    content: |
-      nameserver 127.0.0.1
-      nameserver 1.1.1.1
-    owner: root
-    group: root
-    mode: '0644'
-  register: _netbird_peer_resolvconf_update
-
 - name: Apply the resolver configuration
   become: true
   when:
     - not netbird_peer_disable_dns
-    - _netbird_peer_resolvconf_head.stat.exists
-    - _netbird_peer_resolvconf_update is changed
+    - _netbird_peer_resolvconf_dir_exists | bool
   ansible.builtin.command:
     cmd: /usr/sbin/resolvconf -u
+  changed_when: false
