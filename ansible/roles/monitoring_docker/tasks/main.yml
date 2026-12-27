@@ -1,0 +1,200 @@
+---
+- name: Determine Telegraf architecture
+  ansible.builtin.set_fact:
+    _monitoring_docker_telegraf_arch: >-
+      {{ monitoring_docker_telegraf_arch_map[ansible_facts['architecture']]
+         | default('') }}
+
+- name: Create telegraf group
+  become: true
+  ansible.builtin.group:
+    name: telegraf
+    system: true
+    state: present
+
+- name: Create telegraf user
+  become: true
+  ansible.builtin.user:
+    name: telegraf
+    group: telegraf
+    system: true
+    shell: /usr/sbin/nologin
+    create_home: false
+    state: present
+
+- name: Create monitoring Docker directories
+  become: true
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner }}"
+    group: "{{ item.group }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - path: "{{ monitoring_docker_telegraf_install_dir }}"
+      owner: root
+      group: root
+      mode: '0755'
+    - path: "{{ monitoring_docker_telegraf_staging_dir }}"
+      owner: root
+      group: root
+      mode: '0700'
+    - path: "{{ monitoring_docker_telegraf_extract_dir }}"
+      owner: root
+      group: root
+      mode: '0700'
+    - path: "{{ monitoring_docker_telegraf_config_dir }}"
+      owner: root
+      group: telegraf
+      mode: '0750'
+    - path: "{{ monitoring_docker_socket_dir }}"
+      owner: telegraf
+      group: telegraf
+      mode: '0750'
+    - path: "{{ monitoring_docker_compose_dir }}"
+      owner: root
+      group: root
+      mode: '0755'
+
+- name: Persist Docker monitoring runtime directory
+  become: true
+  ansible.builtin.copy:
+    content: |
+      d {{ monitoring_docker_socket_dir }} 0750 telegraf telegraf -
+    dest: /etc/tmpfiles.d/monitoring-docker.conf
+    owner: root
+    group: root
+    mode: '0644'
+
+- name: Look up telegraf user ID
+  become: true
+  ansible.builtin.getent:
+    database: passwd
+    key: telegraf
+
+- name: Look up telegraf group ID
+  become: true
+  ansible.builtin.getent:
+    database: group
+    key: telegraf
+
+- name: Record telegraf user and group IDs
+  ansible.builtin.set_fact:
+    _monitoring_docker_telegraf_uid: >-
+      {{ ansible_facts.getent_passwd['telegraf'][1] }}
+    _monitoring_docker_telegraf_gid: >-
+      {{ ansible_facts.getent_group['telegraf'][1] }}
+
+- name: Look up Docker group ID
+  become: true
+  ansible.builtin.getent:
+    database: group
+    key: docker
+
+- name: Record Docker group ID
+  ansible.builtin.set_fact:
+    _monitoring_docker_docker_gid: >-
+      {{ ansible_facts.getent_group['docker'][1] }}
+
+- name: Download Telegraf archive
+  become: true
+  ansible.builtin.get_url:
+    url: >-
+      {{ ('https://dl.influxdata.com/telegraf/releases/telegraf-'
+          ~ monitoring_docker_telegraf_version ~ '_linux_'
+          ~ _monitoring_docker_telegraf_arch ~ '.tar.gz') }}
+    dest: >-
+      {{ monitoring_docker_telegraf_staging_dir }}/telegraf-{{
+      monitoring_docker_telegraf_version }}_{{ _monitoring_docker_telegraf_arch }}.tar.gz
+    checksum: >-
+      sha256:{{ monitoring_docker_telegraf_checksums[_monitoring_docker_telegraf_arch] }}
+    owner: root
+    group: root
+    mode: '0600'
+
+- name: Extract Telegraf archive
+  become: true
+  ansible.builtin.unarchive:
+    src: >-
+      {{ monitoring_docker_telegraf_staging_dir }}/telegraf-{{
+      monitoring_docker_telegraf_version }}_{{ _monitoring_docker_telegraf_arch }}.tar.gz
+    dest: "{{ monitoring_docker_telegraf_extract_dir }}"
+    remote_src: true
+    creates: >-
+      {{ monitoring_docker_telegraf_extract_dir }}/telegraf-{{
+      monitoring_docker_telegraf_version }}/usr/bin/telegraf
+    owner: root
+    group: root
+
+- name: Install Telegraf binary
+  become: true
+  ansible.builtin.copy:
+    src: >-
+      {{ monitoring_docker_telegraf_extract_dir }}/telegraf-{{
+      monitoring_docker_telegraf_version }}/usr/bin/telegraf
+    dest: "{{ monitoring_docker_telegraf_install_dir }}/telegraf"
+    remote_src: true
+    owner: root
+    group: root
+    mode: '0755'
+  register: _monitoring_docker_telegraf_binary
+  notify: Restart telegraf
+
+- name: Link Telegraf binary
+  become: true
+  ansible.builtin.file:
+    src: "{{ monitoring_docker_telegraf_install_dir }}/telegraf"
+    dest: /usr/local/bin/telegraf
+    state: link
+  register: _monitoring_docker_telegraf_link
+  notify: Restart telegraf
+
+- name: Render Telegraf configuration and socket proxy compose file
+  become: true
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    owner: "{{ item.owner }}"
+    group: "{{ item.group }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - src: telegraf.conf.j2
+      dest: "{{ monitoring_docker_telegraf_config_file }}"
+      owner: root
+      group: telegraf
+      mode: '0640'
+      no_log: false
+    - src: telegraf.service.j2
+      dest: /etc/systemd/system/telegraf.service
+      owner: root
+      group: root
+      mode: '0644'
+      no_log: false
+    - src: docker-compose.yml.j2
+      dest: "{{ monitoring_docker_compose_dir }}/docker-compose.yml"
+      owner: root
+      group: root
+      mode: '0640'
+      no_log: false
+  loop_control:
+    label: "{{ item.dest }}"
+  no_log: "{{ item.no_log | default(false) }}"
+  register: _monitoring_docker_templates
+  notify: Restart telegraf
+
+- name: Start Docker socket proxy
+  become: true
+  community.docker.docker_compose_v2:
+    project_src: "{{ monitoring_docker_compose_dir }}"
+    state: present
+    pull: always
+    recreate: "{{ 'always' if _monitoring_docker_templates is changed else 'auto' }}"
+    remove_orphans: true
+
+- name: Start Telegraf
+  become: true
+  ansible.builtin.systemd_service:
+    name: telegraf
+    enabled: true
+    state: started
+    daemon_reload: "{{ _monitoring_docker_templates is changed }}"

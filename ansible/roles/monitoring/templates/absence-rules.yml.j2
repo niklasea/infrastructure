@@ -24,6 +24,23 @@ groups:
         annotations:
           summary: {{ ("Host telemetry missing for " ~ host) | to_json }}
           description: {{ ("No Alloy telemetry has been received from " ~ host ~ " within the last " ~ monitoring_absence_window ~ "; the host may be down, off the NetBird overlay, or its agent stopped.") | to_json }}
+      - alert: DockerContainerMetricsMissing
+        expr: >-
+          absent_over_time(docker_n_containers{
+            job="telegraf",host={{ host | to_json }}
+          }[{{ monitoring_absence_window }}]) == 1
+          and on(host) max by (host) (
+            node_systemd_unit_state{
+              job="node",host={{ host | to_json }},name="docker.service"
+            } >= 0
+          )
+        for: {{ monitoring_absence_for }}
+        labels:
+          severity: critical
+          host: {{ host | to_json }}
+        annotations:
+          summary: {{ ("Docker container metrics missing for " ~ host) | to_json }}
+          description: {{ ("No Telegraf Docker container metrics have been received from " ~ host ~ " within the last " ~ monitoring_absence_window ~ "; the Docker socket proxy or Telegraf agent may be stopped.") | to_json }}
 {% endfor %}
 {% else %}
     rules: []

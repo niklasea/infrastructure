@@ -72,6 +72,8 @@
       dest: prometheus/rules/host-alerts.yml
     - src: rules/monitoring-alerts.yml
       dest: prometheus/rules/monitoring-alerts.yml
+    - src: rules/docker-alerts.yml
+      dest: prometheus/rules/docker-alerts.yml
     - src: grafana/provisioning/datasources/prometheus.yml
       dest: grafana/provisioning/datasources/prometheus.yml
     - src: grafana/provisioning/dashboards/dashboards.yml
