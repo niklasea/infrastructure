@@ -18,12 +18,6 @@ vyos_local_interfaces:
     subnet: "{{ internal_network_ipv4 }}"
     static_leases: "{{ infrastructure_hosts | ansible.builtin.dict2items | selectattr('value.ipv4_address', 'defined') | selectattr('value.ipv4_address', 'ansible.utils.in_network', internal_network_ipv4) | ansible.builtin.items2dict }}"
     dhcp_dns_servers: "{{ internal_dns_servers }}"
-    dhcp_server_dns_servers:
-      dns01:
-        - "{{ internal_gateway_address }}"
-      dns02:
-        - "{{ internal_gateway_address }}"
-      internal-docker: "{{ internal_server_dns_servers }}"
   - device: eth1
     name: PUBLIC
     vlan: 20

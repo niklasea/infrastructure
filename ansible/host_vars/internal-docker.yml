@@ -6,6 +6,8 @@ docker_daemon_dns: "{{ internal_server_dns_servers }}"
 # Only NetBird overlay clients may reach OpenCode.
 opencode_allowed_network: 100.64.0.0/10
 opencode_port: 49374
+netbird_peer_dns_fallback_servers:
+  - "{{ internal_gateway_address }}"
 netbird_peer_extra_dns_labels: [monitoring]
 
 wireguard_server_keys:

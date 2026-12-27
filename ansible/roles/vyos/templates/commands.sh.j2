@@ -94,13 +94,9 @@ set service dhcp-server shared-network-name {{ interface.name }} name-server '{{
 {% endfor %}
 {% if interface.static_leases is defined %}
 {% for client_name, values in interface.static_leases.items() %}
-{% set server_dns_servers = (interface.dhcp_server_dns_servers | default({})).get(client_name, []) %}
 {% if values.hardware_address is defined %}
 set service dhcp-server shared-network-name {{ interface.name }} subnet '{{ interface.subnet }}' static-mapping '{{ client_name }}' ip-address '{{ values.ipv4_address }}'
 set service dhcp-server shared-network-name {{ interface.name }} subnet '{{ interface.subnet }}' static-mapping '{{ client_name }}' mac-address '{{ values.hardware_address }}'
-{% endif %}
-{% if server_dns_servers | length > 0 %}
-set service dhcp-server shared-network-name {{ interface.name }} subnet '{{ interface.subnet }}' static-mapping '{{ client_name }}' static-mapping-parameters "option domain-name-servers {{ server_dns_servers | join(' ') }};"
 {% endif %}
 {% endfor %}
 {% endif %}
