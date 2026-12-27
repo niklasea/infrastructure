@@ -9,7 +9,6 @@ netbird_peer_dns_fallback_servers:
   - 1.0.0.1
 dns_server_conditional_forwarding: []
 
-# DNS clients allowed by DOCKER-USER rules on overlay hosts.
 dns_server_allowed_sources:
   - '100.64.0.0/10'
 

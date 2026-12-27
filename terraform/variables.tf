@@ -47,7 +47,7 @@ variable "hcloud_servers" {
     location    = string
     server_type = string
     labels      = map(string)
-    # Named firewalls to attach in addition to the default set, e.g. ["wireguard-sin"].
+    # Named firewalls to attach in addition to the default set.
     extra_firewalls = optional(list(string), [])
   }))
 }
