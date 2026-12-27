@@ -1,0 +1,7 @@
+---
+# REA image build inputs. Role vars take precedence over inventory vars, so
+# overriding the runtime opencode_rea_* defaults in inventory cannot change
+# the content tag the build workflow publishes. The workflow reads this same
+# file and both sides compute the tag with files/rea-image-tag.py.
+opencode_rea_build_version: "7.0.0"
+opencode_rea_build_tool_families: "session,direct,enhanced,native,artifact,electron,javascript-runtime,application"

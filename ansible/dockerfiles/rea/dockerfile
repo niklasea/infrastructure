@@ -32,8 +32,9 @@ ARG NODE_VERSION=24.22.3
 # Keep the digest paired with NODE_VERSION.
 ARG NODE_SHA256=4f2b175a6d53a5c617a80dba2676238a0688cef28c6da4eba35c7d844e66fcfb
 ARG REA_AGENTS_VERSION=7.0.0
-# Keep the default in sync with opencode_rea_tool_families. The build workflow
-# passes the role value so the smoke check validates the runtime scope.
+# Keep the default in sync with opencode_rea_build_tool_families in the role's
+# vars/main.yml. The build workflow passes the role value so the smoke check
+# validates the runtime scope.
 ARG REA_MCP_TOOL_FAMILIES="session,direct,enhanced,native,artifact,electron,javascript-runtime,application"
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]

@@ -11,7 +11,8 @@ on:
       - .github/scripts/resolve-opencode-version.py
       - ansible/dockerfiles/opencode/**
       - ansible/dockerfiles/rea/**
-      - ansible/roles/opencode/defaults/main.yml
+      - ansible/roles/opencode/vars/main.yml
+      - ansible/roles/opencode/files/rea-image-tag.py
   pull_request:
     paths:
       - .github/workflows/build_opencode.yml
@@ -19,7 +20,8 @@ on:
       - .github/scripts/resolve-opencode-version.py
       - ansible/dockerfiles/opencode/**
       - ansible/dockerfiles/rea/**
-      - ansible/roles/opencode/defaults/main.yml
+      - ansible/roles/opencode/vars/main.yml
+      - ansible/roles/opencode/files/rea-image-tag.py
   schedule:
     # Weekly rebuild from the latest OpenCode V2 release.
     - cron: "17 4 * * 1"
@@ -69,24 +71,12 @@ jobs:
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
-      - name: Read REA settings
+      - name: Read REA build settings
         id: rea
         run: |
-          version="$(sed -n 's/^opencode_rea_version:[[:space:]]*//p' ansible/roles/opencode/defaults/main.yml | head -n 1 | sed 's/[[:space:]]*#.*$//' | tr -d "\"'")"
-          families="$(sed -n 's/^opencode_rea_tool_families:[[:space:]]*//p' ansible/roles/opencode/defaults/main.yml | head -n 1 | sed 's/[[:space:]]*#.*$//' | tr -d "\"'")"
-          # Must match opencode_rea_image_tag in the Ansible role.
-          tag="$(python3 - "$version" "$families" <<'PY'
-          import hashlib
-          import pathlib
-          import sys
-
-          dockerfile_path = pathlib.Path("ansible/dockerfiles/rea/dockerfile")
-          dockerfile = dockerfile_path.read_bytes()
-          version, families = (arg.encode() for arg in sys.argv[1:3])
-          digest = hashlib.sha256(dockerfile + b"|" + version + b"|" + families)
-          print(f"{sys.argv[1]}-{digest.hexdigest()[:12]}")
-          PY
-          )"
+          version="$(sed -n 's/^opencode_rea_build_version:[[:space:]]*//p' ansible/roles/opencode/vars/main.yml | head -n 1 | sed 's/[[:space:]]*#.*$//' | tr -d "\"'")"
+          families="$(sed -n 's/^opencode_rea_build_tool_families:[[:space:]]*//p' ansible/roles/opencode/vars/main.yml | head -n 1 | sed 's/[[:space:]]*#.*$//' | tr -d "\"'")"
+          tag="$(python3 ansible/roles/opencode/files/rea-image-tag.py ansible/dockerfiles/rea/dockerfile "$version" "$families")"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "families=$families" >> "$GITHUB_OUTPUT"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
