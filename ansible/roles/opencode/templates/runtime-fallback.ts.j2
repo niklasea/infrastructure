@@ -12,13 +12,18 @@ type SessionState = {
 }
 type FallbackAgent = { fallback_models?: string | string[] }
 type FallbackOptions = {
-  fallback_statuses?: number[]
   fallback_patterns?: string[]
   cooldown_seconds?: number
   fallback_models?: string | string[]
   agents?: Record<string, FallbackAgent>
 }
-type RetryHookError = { message: string, status?: number }
+type RetryHookError = {
+  message: string
+  type?: string
+  response?: { body?: string }
+  retryAfterMs?: number
+  status?: number
+}
 type RetryHookDecision = { retry: false } | { retry: true, delay: number }
 type RetryHookEvent = {
   readonly sessionID: string
@@ -29,38 +34,34 @@ type RetryHookEvent = {
 }
 type RequestKindEvent = { readonly sessionID: string, readonly kind: RequestKind | "title" | "generate" }
 
-const DEFAULT_FALLBACK_STATUSES = [
-  401,
-  402,
-  500,
-  502,
-  503,
-  504,
-]
-
 // Cooldown before a later prompt may restore the model that originally failed.
 const DEFAULT_COOLDOWN_SECONDS = 60
 
-// Built-in message patterns that trigger a fallback to another model.
+// Structured OpenCode V2 error types for permanent failures where switching model/provider can help.
+const FALLBACK_ERROR_TYPES = new Set([
+  "provider.quota",
+  "provider.free-limit",
+  "provider.go-limit",
+  "provider.go-active",
+  "provider.go-access",
+  "provider.budget-limit",
+  "provider.model-budget-limit",
+  "provider.chatgpt-limit",
+  "provider.chatgpt-workspace-limit",
+  "provider.auth",
+  "provider.no-route",
+])
+
+// Narrow cross-provider permanent failure messages for errors OpenCode may misclassify outside its quota statuses.
 const BUILTIN_FALLBACK_PATTERNS = [
-  // Quota and usage limits.
-  /quota.?exceeded/i,
-  /quota.?protection/i,
-  /key.?limit.?exceeded/i,
-  /usage\s+limit\s+has\s+been\s+reached/i,
-  // Provider availability.
-  /service.?unavailable/i,
-  /overloaded/i,
-  /temporarily.?unavailable/i,
-  // Billing balance and funds.
-  /credit.*balance.*too.*low/i,
-  /insufficient.?(?:credits?|funds?|balance)/i,
-  // Missing credentials or models.
-  /api.?key.?is.?missing/i,
+  /credit(?:s)?\s+balance\s+(?:is\s+)?too\s+low/i,
+  /insufficient[-_\s]*(?:credits?|funds?|balance|quota)/i,
+  /(?:out\s+of|no\s+(?:remaining\s+)?)(?:credits?|funds?|balance)/i,
+  /usage\s+limit\b/i,
+  /\b(?:account|billing|workspace|plan)\s+quota\b[^\n.]{0,40}\b(?:exceeded|exhausted|reached)\b/i,
+  /(?:api[-\s]?key|credentials?)\s+(?:is\s+|are\s+)?missing/i,
+  /missing\s+(?:an?\s+)?(?:api[-\s]?key|credentials?)/i,
   /model\s+(?:is\s+)?not\s+(?:found|supported|available)/i,
-  // Provider availability statuses.
-  /(?:^|\s)503(?:\s|$)/,
-  /(?:^|\s)529(?:\s|$)/,
 ]
 
 /** Parses `provider/model#variant`, treating the default variant as absent. */
@@ -112,18 +113,6 @@ function compileFallbackPatterns(value: unknown): RegExp[] {
   return patterns
 }
 
-/** Builds the fallback status set, deliberately excluding transient rate-limit status 429 even if configured. */
-function buildFallbackStatuses(value: unknown): Set<number> {
-  let configured: unknown[] = DEFAULT_FALLBACK_STATUSES
-  if (Array.isArray(value)) configured = value
-  const statuses = new Set<number>()
-  for (const status of configured) {
-    if (typeof status !== "number" || status === 429) continue
-    statuses.add(status)
-  }
-  return statuses
-}
-
 /** Resolves the restore cooldown in milliseconds, falling back to the default for invalid options. */
 function resolveCooldownMs(value: unknown): number {
   if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
@@ -138,7 +127,6 @@ export default Plugin.define({
     const options = (ctx.options ?? {}) as FallbackOptions
     const agentChains = readAgentChains(options.agents)
     const globalChain = parseChain(options.fallback_models)
-    const fallbackStatuses = buildFallbackStatuses(options.fallback_statuses)
     const configuredFallbackPatterns = compileFallbackPatterns(options.fallback_patterns)
     const fallbackPatterns = [...BUILTIN_FALLBACK_PATTERNS, ...configuredFallbackPatterns]
     const cooldownMs = resolveCooldownMs(options.cooldown_seconds)
@@ -204,15 +192,19 @@ export default Plugin.define({
     }
 
     /**
-     * Fallback triggers are status codes and built-in/configured message patterns; a match switches models.
-     * Transient rate limits and status 429 are deliberately excluded so OpenCode natively retries the same
-     * model; the retry hook is only where this plugin sets that host retry decision. Quota/billing, provider
-     * availability, missing-key, and missing-model failures switch models.
+     * Fallback is limited to permanent quota, account, auth, and model failures where switching
+     * model/provider can help. Built-in patterns are narrow cross-provider permanent message rules;
+     * configured fallback_patterns are explicit provider-specific overrides. Both are checked against
+     * the message and response body first, regardless of error.type or status, so misclassified
+     * permanent failures still switch. A structured OpenCode V2 error type in FALLBACK_ERROR_TYPES
+     * also triggers fallback. Transient rate limits, overload/5xx, and transport, timeout, or request
+     * failures stay with OpenCode's native retry decision. error.status is retained as metadata only.
      */
     function shouldFallback(error: RetryHookError): boolean {
-      if (typeof error.status === "number" && fallbackStatuses.has(error.status)) return true
       const message = String(error.message ?? "")
-      return fallbackPatterns.some((pattern) => pattern.test(message))
+      const body = String(error.response?.body ?? "")
+      if (fallbackPatterns.some((pattern) => pattern.test(message) || pattern.test(body))) return true
+      return typeof error.type === "string" && FALLBACK_ERROR_TYPES.has(error.type)
     }
 
     function stateFor(sessionID: string): SessionState {
@@ -354,7 +346,8 @@ export default Plugin.define({
         console.error("[runtime-fallback] prompt handling failed", { sessionID, error: String(error) })
       }
     })
-    // The retry hook is where the plugin sets OpenCode's host retry decision for the failed request.
+    // The retry hook overrides OpenCode's host retry decision only when this plugin switches models;
+    // non-fallback errors leave the native decision untouched.
     await ctx.session.hook("retry", async (event) => {
       const sessionID = String(event.sessionID)
       const kind = requestKinds.get(sessionID) ?? "primary"
