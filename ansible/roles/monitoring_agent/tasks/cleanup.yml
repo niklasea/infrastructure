@@ -1,0 +1,21 @@
+---
+- name: Find old Grafana Alloy install directories
+  become: true
+  ansible.builtin.find:
+    paths: "{{ monitoring_agent_install_dir | dirname }}"
+    file_type: directory
+    recurse: false
+    use_regex: true
+    patterns:
+      - '^alloy-[0-9]+\.[0-9]+\.[0-9]+$'
+  register: _monitoring_agent_old_install_dirs
+
+- name: Remove old Grafana Alloy install directories
+  become: true
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: "{{ _monitoring_agent_old_install_dirs.files }}"
+  loop_control:
+    label: "{{ item.path }}"
+  when: item.path != monitoring_agent_install_dir

@@ -54,51 +54,15 @@
     name: unzip
     state: present
 
-- name: Download Grafana Alloy
+- name: Check installed Grafana Alloy binary
   become: true
-  ansible.builtin.get_url:
-    url: >-
-      {{ ('https://github.com/grafana/alloy/releases/download/v'
-          ~ monitoring_agent_version ~ '/alloy-linux-'
-          ~ _monitoring_agent_arch ~ '.zip') }}
-    dest: "/tmp/alloy-{{ monitoring_agent_version }}.linux-{{ _monitoring_agent_arch }}.zip"
-    checksum: "sha256:{{ monitoring_agent_checksums[_monitoring_agent_arch] }}"
-    owner: root
-    group: root
-    mode: '0644'
+  ansible.builtin.stat:
+    path: "{{ monitoring_agent_install_dir }}/alloy"
+  register: _monitoring_agent_binary_stat
 
-- name: Create Alloy extraction directory
-  become: true
-  ansible.builtin.file:
-    path: "/tmp/alloy-extract-{{ monitoring_agent_version }}-{{ _monitoring_agent_arch }}"
-    state: directory
-    owner: root
-    group: root
-    mode: '0700'
-
-- name: Extract Grafana Alloy archive
-  become: true
-  ansible.builtin.unarchive:
-    src: "/tmp/alloy-{{ monitoring_agent_version }}.linux-{{ _monitoring_agent_arch }}.zip"
-    dest: "/tmp/alloy-extract-{{ monitoring_agent_version }}-{{ _monitoring_agent_arch }}"
-    remote_src: true
-    creates: >-
-      /tmp/alloy-extract-{{ monitoring_agent_version }}-{{ _monitoring_agent_arch }}/alloy-linux-{{ _monitoring_agent_arch }}
-    owner: root
-    group: root
-
-- name: Install Grafana Alloy binary
-  become: true
-  ansible.builtin.copy:
-    src: >-
-      /tmp/alloy-extract-{{ monitoring_agent_version }}-{{ _monitoring_agent_arch }}/alloy-linux-{{ _monitoring_agent_arch }}
-    dest: "{{ monitoring_agent_install_dir }}/alloy"
-    remote_src: true
-    owner: root
-    group: root
-    mode: '0755'
-  register: _monitoring_agent_binary
-  notify: Restart alloy
+- name: Install Grafana Alloy
+  ansible.builtin.import_tasks: download.yml
+  when: not _monitoring_agent_binary_stat.stat.exists
 
 - name: Link Grafana Alloy binary
   become: true
@@ -152,3 +116,6 @@
     enabled: true
     state: started
     daemon_reload: "{{ _monitoring_agent_templates is changed }}"
+
+- name: Clean up old Grafana Alloy install directories
+  ansible.builtin.import_tasks: cleanup.yml
