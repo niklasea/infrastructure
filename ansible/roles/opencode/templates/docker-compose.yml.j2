@@ -73,7 +73,7 @@ services:
 {% if opencode_rea_enabled | bool %}
 
   "{{ opencode_rea_service_name }}":
-    image: "ghcr.io/niklasea/rea:{{ ('sha-' ~ (lookup('env', 'GITHUB_SHA') | default('', true))[:7]) if lookup('env', 'GITHUB_SHA') else opencode_rea_version }}"
+    image: "ghcr.io/niklasea/rea:{{ opencode_rea_version }}"
     container_name: "{{ opencode_rea_service_name }}"
     restart: unless-stopped
     command:

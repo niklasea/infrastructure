@@ -5,6 +5,13 @@ on:
   push:
     branches:
       - main
+    paths:
+      - .github/workflows/build_opencode.yml
+      - .github/workflows/push_docker_image.yml
+      - .github/scripts/resolve-opencode-version.py
+      - ansible/dockerfiles/opencode/**
+      - ansible/dockerfiles/rea/**
+      - ansible/roles/opencode/**
   pull_request:
     paths:
       - .github/workflows/build_opencode.yml
@@ -12,7 +19,7 @@ on:
       - .github/scripts/resolve-opencode-version.py
       - ansible/dockerfiles/opencode/**
       - ansible/dockerfiles/rea/**
-      - ansible/roles/opencode/defaults/main.yml
+      - ansible/roles/opencode/**
   schedule:
     # Weekly rebuild from the latest OpenCode V2 release.
     - cron: "17 4 * * 1"
@@ -25,8 +32,8 @@ on:
         type: string
 
 concurrency:
-  # Do not cancel an in-flight build: deployment waits for the per-commit sha
-  # tag built by this workflow.
+  # Do not cancel an in-flight build: deployment may pull the moving image tag
+  # while this workflow publishes it.
   group: build-opencode-${{ github.ref }}
   cancel-in-progress: false
 
