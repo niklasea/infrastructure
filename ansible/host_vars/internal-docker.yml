@@ -110,7 +110,6 @@ caddy_blocks:
     bitwarden.{{ local_domain }} {
       tls {
           dns cloudflare {{ caddy_cloudflare_api_token }}
-          resolvers 1.1.1.1 1.0.0.1
       }
 
       reverse_proxy 127.0.0.1:8000
@@ -119,7 +118,6 @@ caddy_blocks:
     jellyfin.{{ local_domain }} {
       tls {
           dns cloudflare {{ caddy_cloudflare_api_token }}
-          resolvers 1.1.1.1 1.0.0.1
       }
 
       reverse_proxy 127.0.0.1:8001
@@ -128,7 +126,6 @@ caddy_blocks:
     omada.{{ local_domain }} {
       tls {
           dns cloudflare {{ caddy_cloudflare_api_token }}
-          resolvers 1.1.1.1 1.0.0.1
       }
 
       reverse_proxy https://127.0.0.1:8002 {
@@ -141,7 +138,6 @@ caddy_blocks:
     gitea.{{ local_domain }} {
       tls {
           dns cloudflare {{ caddy_cloudflare_api_token }}
-          resolvers 1.1.1.1 1.0.0.1
       }
 
       reverse_proxy 127.0.0.1:8003
@@ -150,7 +146,6 @@ caddy_blocks:
     homeassistant.{{ local_domain }} {
       tls {
           dns cloudflare {{ caddy_cloudflare_api_token }}
-          resolvers 1.1.1.1 1.0.0.1
       }
 
       # Home Assistant derives OAuth discovery URLs from the request host and
@@ -166,7 +161,6 @@ caddy_blocks:
     immich.{{ local_domain }} {
       tls {
           dns cloudflare {{ caddy_cloudflare_api_token }}
-          resolvers 1.1.1.1 1.0.0.1
       }
       reverse_proxy 127.0.0.1:8005
     }
@@ -174,7 +168,6 @@ caddy_blocks:
     speedtest.{{ local_domain }} {
       tls {
           dns cloudflare {{ caddy_cloudflare_api_token }}
-          resolvers 1.1.1.1 1.0.0.1
       }
 
       reverse_proxy 127.0.0.1:8004
@@ -183,7 +176,6 @@ caddy_blocks:
     {{ monitoring_grafana_domain }} {
       tls {
           dns cloudflare {{ caddy_cloudflare_api_token }}
-          resolvers 1.1.1.1 1.0.0.1
       }
 
       reverse_proxy 127.0.0.1:{{ monitoring_grafana_port }}
@@ -192,7 +184,6 @@ caddy_blocks:
     {{ monitoring_remote_write_domain }} {
       tls {
           dns cloudflare {{ caddy_cloudflare_api_token }}
-          resolvers 1.1.1.1 1.0.0.1
       }
 
       @remote_write {
@@ -205,6 +196,22 @@ caddy_blocks:
               {{ monitoring_remote_write_username }} {{ monitoring_remote_write_password_hash }}
           }
           reverse_proxy 127.0.0.1:{{ monitoring_prometheus_port }}
+      }
+
+      @prometheus path /prometheus/*
+      handle @prometheus {
+          basic_auth {
+              {{ monitoring_remote_write_username }} {{ monitoring_remote_write_password_hash }}
+          }
+          reverse_proxy 127.0.0.1:{{ monitoring_prometheus_port }}
+      }
+
+      @alertmanager path /alertmanager/*
+      handle @alertmanager {
+          basic_auth {
+              {{ monitoring_remote_write_username }} {{ monitoring_remote_write_password_hash }}
+          }
+          reverse_proxy 127.0.0.1:{{ monitoring_alertmanager_port }}
       }
 
       handle {

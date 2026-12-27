@@ -10,6 +10,8 @@ services:
       - --storage.tsdb.path=/prometheus
       - --web.listen-address=0.0.0.0:9090
       - --web.enable-remote-write-receiver
+      - --web.external-url={{ monitoring_prometheus_external_url }}
+      - --web.route-prefix=/prometheus
     cap_drop:
       - ALL
     security_opt:
@@ -41,6 +43,8 @@ services:
       - --config.file=/etc/alertmanager/alertmanager.yml
       - --storage.path=/alertmanager
       - --cluster.listen-address=
+      - --web.external-url={{ monitoring_alertmanager_external_url }}
+      - --web.route-prefix=/alertmanager
     cap_drop:
       - ALL
     security_opt:
