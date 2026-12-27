@@ -1,0 +1,5 @@
+---
+- name: Remove restic staging directory
+  ansible.builtin.file:
+    path: "{{ restic_client_install_staging_dir }}"
+    state: absent

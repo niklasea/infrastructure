@@ -44,45 +44,11 @@
     - not ansible_check_mode
     - _restic_client_version.rc != 0 or restic_client_version not in _restic_client_version.stdout
   block:
-    - name: Create restic staging directory
-      ansible.builtin.file:
-        path: "{{ restic_client_install_staging_dir }}"
-        state: directory
-        owner: root
-        group: root
-        mode: '0700'
-
-    - name: Download restic
-      ansible.builtin.get_url:
-        url: "https://github.com/restic/restic/releases/download/v{{ restic_client_version }}/restic_{{ restic_client_version }}_linux_amd64.bz2"
-        dest: "{{ restic_client_install_staging_dir }}/restic_{{ restic_client_version }}_linux_amd64.bz2"
-        checksum: "sha256:{{ restic_client_sha256 }}"
-        owner: root
-        group: root
-        mode: '0600'
-
-    - name: Decompress restic archive
-      ansible.builtin.shell:
-        cmd: >-
-          umask 077 &&
-          bzip2 -dc
-          {{ restic_client_install_staging_dir }}/restic_{{ restic_client_version }}_linux_amd64.bz2
-          > {{ restic_client_install_staging_dir }}/restic
-      changed_when: true
-
-    - name: Install restic binary
-      ansible.builtin.copy:
-        src: "{{ restic_client_install_staging_dir }}/restic"
-        dest: /usr/local/bin/restic
-        remote_src: true
-        owner: root
-        group: root
-        mode: '0755'
+    - name: Download and install restic
+      ansible.builtin.import_tasks: download.yml
   always:
-    - name: Remove restic staging directory
-      ansible.builtin.file:
-        path: "{{ restic_client_install_staging_dir }}"
-        state: absent
+    - name: Clean up restic staging directory
+      ansible.builtin.import_tasks: cleanup.yml
 
 - name: Set restic permissions
   become: true
