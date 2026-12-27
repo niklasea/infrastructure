@@ -5,6 +5,13 @@ on:
   push:
     branches:
       - main
+    paths:
+      - .github/workflows/build_opencode.yml
+      - .github/workflows/push_docker_image.yml
+      - .github/scripts/resolve-opencode-version.py
+      - ansible/dockerfiles/opencode/**
+      - ansible/dockerfiles/rea/**
+      - ansible/roles/opencode/defaults/main.yml
   pull_request:
     paths:
       - .github/workflows/build_opencode.yml
@@ -25,8 +32,8 @@ on:
         type: string
 
 concurrency:
-  # Do not cancel an in-flight build: deployment waits for the per-commit sha
-  # tag built by this workflow.
+  # Do not cancel an in-flight build: deployment pulls the content-tagged REA
+  # image and retries until this workflow publishes it.
   group: build-opencode-${{ github.ref }}
   cancel-in-progress: false
 
@@ -41,6 +48,7 @@ jobs:
       opencode_version: ${{ steps.opencode.outputs.version }}
       rea_version: ${{ steps.rea.outputs.version }}
       rea_families: ${{ steps.rea.outputs.families }}
+      rea_tag: ${{ steps.rea.outputs.tag }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -66,8 +74,22 @@ jobs:
         run: |
           version="$(sed -n 's/^opencode_rea_version:[[:space:]]*//p' ansible/roles/opencode/defaults/main.yml | head -n 1 | sed 's/[[:space:]]*#.*$//' | tr -d "\"'")"
           families="$(sed -n 's/^opencode_rea_tool_families:[[:space:]]*//p' ansible/roles/opencode/defaults/main.yml | head -n 1 | sed 's/[[:space:]]*#.*$//' | tr -d "\"'")"
+          # Must match opencode_rea_image_tag in the Ansible role.
+          tag="$(python3 - "$version" "$families" <<'PY'
+          import hashlib
+          import pathlib
+          import sys
+
+          dockerfile_path = pathlib.Path("ansible/dockerfiles/rea/dockerfile")
+          dockerfile = dockerfile_path.read_bytes()
+          version, families = (arg.encode() for arg in sys.argv[1:3])
+          digest = hashlib.sha256(dockerfile + b"|" + version + b"|" + families)
+          print(f"{sys.argv[1]}-{digest.hexdigest()[:12]}")
+          PY
+          )"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "families=$families" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
   build:
     name: Build OpenCode image
@@ -123,7 +145,7 @@ jobs:
     uses: ./.github/workflows/push_docker_image.yml
     with:
       image_name: ghcr.io/niklasea/rea
-      custom_tag: ${{ needs.resolve.outputs.rea_version }}
+      custom_tag: ${{ needs.resolve.outputs.rea_tag }}
       custom_tag_enable: ${{ github.ref == 'refs/heads/main' }}
       context: ansible/dockerfiles/rea
       file: ansible/dockerfiles/rea/dockerfile

@@ -217,7 +217,7 @@
   failed_when: false
   no_log: true
 
-# The per-commit images may still be building when deploy starts.
+# The content-tagged images may still be building when deploy starts.
 - name: Pull images
   become: true
   community.docker.docker_compose_v2_pull:
