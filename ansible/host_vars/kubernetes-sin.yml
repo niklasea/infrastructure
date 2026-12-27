@@ -13,6 +13,7 @@ wireguard_server_keys:
 wireguard_peers:
   AsusSingaporeDns:
     PublicKey: "{{ vault_wireguard_sin_router_public_key }}"
+    PresharedKey: "{{ vault_wireguard_preshared_key }}"
     AllowedIPs: "{{ vpn_network_ipv4['dns_tunnel_network'] | ansible.utils.ipaddr('2') | ansible.utils.ipaddr('address') }}/32"
 
 dns_server_allowed_sources:
