@@ -24,8 +24,9 @@ monitoring_grafana_secret_key: "{{ vault_monitoring.grafana_secret_key }}"
 monitoring_remote_write_password: "{{ vault_monitoring.remote_write_password }}"
 
 monitoring_proxmox_pve_exporter:
-  url: "{{ vault_proxmox_pve_exporter.url }}"
+  host: "{{ vault_proxmox_pve_exporter.host }}"
+  port: "{{ vault_proxmox_pve_exporter.port }}"
   user: "{{ vault_proxmox_pve_exporter.user }}"
   token_id: "{{ vault_proxmox_pve_exporter.token_id }}"
   token_secret: "{{ vault_proxmox_pve_exporter.token_secret }}"
-monitoring_proxmox_pve_exporter_target: "{{ monitoring_proxmox_pve_exporter.url | urlsplit('netloc') }}"
+monitoring_proxmox_pve_exporter_target: "{{ monitoring_proxmox_pve_exporter.host }}:{{ monitoring_proxmox_pve_exporter.port }}"
