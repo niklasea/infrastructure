@@ -11,11 +11,10 @@
       - amd64
       - arm64
     signed_by: https://repos.influxdata.com/influxdata-archive.key
-  register: _monitoring_docker_telegraf_repository
 
 - name: Install Telegraf
   become: true
   ansible.builtin.apt:
     name: "telegraf={{ monitoring_docker_telegraf_version }}-1"
     state: present
-    update_cache: "{{ _monitoring_docker_telegraf_repository is changed }}"
+    update_cache: true
