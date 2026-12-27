@@ -88,12 +88,9 @@ services:
       PVE_TOKEN_NAME: "{{ monitoring_proxmox_pve_exporter.token_id }}"
       PVE_TOKEN_VALUE_FILE: /run/secrets/pve_exporter_token_secret
       PVE_MODULE: default
-      PVE_VERIFY_SSL: "true"
-      REQUESTS_CA_BUNDLE: /etc/pve-exporter/ca.crt
+      PVE_VERIFY_SSL: "false"
     secrets:
       - pve_exporter_token_secret
-    volumes:
-      - "{{ monitoring_compose_dir }}/pve-exporter/ca.crt:/etc/pve-exporter/ca.crt:ro"
 
   grafana:
     image: "{{ monitoring_grafana_image }}"

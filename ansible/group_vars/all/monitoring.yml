@@ -28,5 +28,4 @@ monitoring_proxmox_pve_exporter:
   user: "{{ vault_proxmox_pve_exporter.user }}"
   token_id: "{{ vault_proxmox_pve_exporter.token_id }}"
   token_secret: "{{ vault_proxmox_pve_exporter.token_secret }}"
-  ca_certificate: "{{ vault_proxmox_pve_exporter.ca_certificate }}"
 monitoring_proxmox_pve_exporter_target: "{{ monitoring_proxmox_pve_exporter.url | urlsplit('netloc') }}"
