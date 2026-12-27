@@ -1,10 +1,8 @@
 ---
-# Keep port 53 free for blocky; NetBird uses its loopback resolver on 5053
-# and redirects only host-originated loopback queries. NetBird DNS and public
-# fallback resolvers stay enabled here because fallback cannot resolve
-# internal names.
+# NetBird DNS and public fallback resolvers stay enabled on overlay hosts:
+# blocky is an internal service, so external lookups need the public fallback
+# when the internal DNS server is unreachable.
 netbird_peer_disable_dns: false
-netbird_peer_dns_resolver_address: "127.0.0.1:5053"
 netbird_peer_dns_fallback_servers:
   - 1.1.1.1
   - 1.0.0.1
