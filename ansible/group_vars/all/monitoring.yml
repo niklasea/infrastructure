@@ -23,6 +23,8 @@ monitoring_alertmanager_smtp:
 monitoring_grafana_admin_password: "{{ vault_monitoring.grafana_admin_password }}"
 monitoring_grafana_secret_key: "{{ vault_monitoring.grafana_secret_key }}"
 monitoring_remote_write_password: "{{ vault_monitoring.remote_write_password }}"
+monitoring_ui_username: "{{ vault_monitoring.ui_username }}"
+monitoring_ui_password: "{{ vault_monitoring.ui_password }}"
 
 monitoring_proxmox_pve_exporter:
   host: "{{ vault_proxmox_pve_exporter.host }}"

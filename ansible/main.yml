@@ -68,6 +68,8 @@
         name: home_assistant
     - ansible.builtin.import_role:
         name: opencode
+    - ansible.builtin.import_role:
+        name: monitoring_docker
   post_tasks:
     - name: Schedule backup to network drive
       become: true

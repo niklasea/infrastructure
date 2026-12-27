@@ -125,6 +125,13 @@
          | password_hash('bcrypt', salt=(monitoring_remote_write_password | hash('sha256'))[:22]) }}
   no_log: true
 
+- name: Set monitoring UI password hash
+  ansible.builtin.set_fact:
+    monitoring_ui_password_hash: >-
+      {{ monitoring_ui_password
+         | password_hash('bcrypt', salt=(monitoring_ui_password | hash('sha256'))[:22]) }}
+  no_log: true
+
 - name: Write Proxmox exporter API token secret
   become: true
   ansible.builtin.copy:
