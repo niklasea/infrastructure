@@ -11,6 +11,7 @@
   ansible.builtin.set_fact:
     _netbird_peer_resolved_fallback_enabled: >-
       {{ _netbird_peer_systemd_resolved_active | bool and
+         not netbird_peer_disable_dns | bool and
          netbird_peer_dns_fallback_servers | length > 0 }}
 
 - name: Configure systemd-resolved fallback resolvers
@@ -74,11 +75,7 @@
     owner: root
     group: root
     mode: '0644'
-  register: _netbird_peer_resolvconf_update
 
-- name: Record resolvconf configuration changes
+- name: Record resolvconf configuration directory
   ansible.builtin.set_fact:
     _netbird_peer_resolvconf_dir_exists: "{{ _netbird_peer_resolvconf_dir.stat.exists }}"
-    _netbird_peer_resolvconf_head_changed: >-
-      {{ _netbird_peer_resolvconf_update is defined and
-         _netbird_peer_resolvconf_update is changed }}
