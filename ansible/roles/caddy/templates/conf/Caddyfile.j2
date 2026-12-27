@@ -2,6 +2,15 @@
 	email {{ caddy_notification_email }}
 }
 
+# Caddy cannot check DNS-01 propagation locally: public resolvers are blocked
+# by the VyOS firewall while internal DNS is split-horizon. Wait briefly and
+# let the ACME CA validate the TXT record from public DNS instead.
+(cloudflare_dns) {
+	dns cloudflare {{ caddy_cloudflare_api_token }}
+	propagation_delay 10s
+	propagation_timeout -1
+}
+
 {% for block in caddy_blocks %}
 {{ block }}
 {% endfor %}

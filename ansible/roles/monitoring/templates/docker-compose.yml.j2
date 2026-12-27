@@ -11,7 +11,7 @@ services:
       - --web.listen-address=0.0.0.0:9090
       - --web.enable-remote-write-receiver
       - --web.external-url={{ monitoring_prometheus_external_url }}
-      - --web.route-prefix=/prometheus
+      - --web.route-prefix=/
     cap_drop:
       - ALL
     security_opt:
@@ -22,7 +22,7 @@ services:
           cpus: "{{ monitoring_prometheus_cpus }}"
           memory: "{{ monitoring_prometheus_memory_limit }}"
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9090/prometheus/-/healthy"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9090/-/healthy"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -44,7 +44,7 @@ services:
       - --storage.path=/alertmanager
       - --cluster.listen-address=
       - --web.external-url={{ monitoring_alertmanager_external_url }}
-      - --web.route-prefix=/alertmanager
+      - --web.route-prefix=/
     cap_drop:
       - ALL
     security_opt:
@@ -55,7 +55,7 @@ services:
           cpus: "{{ monitoring_alertmanager_cpus }}"
           memory: "{{ monitoring_alertmanager_memory_limit }}"
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9093/alertmanager/-/healthy"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9093/-/healthy"]
       interval: 30s
       timeout: 5s
       retries: 3
