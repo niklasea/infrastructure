@@ -77,9 +77,11 @@ jobs:
           version="$(sed -n 's/^opencode_rea_build_version:[[:space:]]*//p' ansible/roles/opencode/vars/main.yml | head -n 1 | sed 's/[[:space:]]*#.*$//' | tr -d "\"'")"
           families="$(sed -n 's/^opencode_rea_build_tool_families:[[:space:]]*//p' ansible/roles/opencode/vars/main.yml | head -n 1 | sed 's/[[:space:]]*#.*$//' | tr -d "\"'")"
           tag="$(python3 ansible/roles/opencode/files/rea-image-tag.py ansible/dockerfiles/rea/dockerfile "$version" "$families")"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "families=$families" >> "$GITHUB_OUTPUT"
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          {
+            echo "version=$version"
+            echo "families=$families"
+            echo "tag=$tag"
+          } >> "$GITHUB_OUTPUT"
 
   build:
     name: Build OpenCode image
