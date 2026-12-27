@@ -54,51 +54,69 @@
     name: unzip
     state: present
 
-- name: Download Grafana Alloy
+- name: Check installed Grafana Alloy binary
   become: true
-  ansible.builtin.get_url:
-    url: >-
-      {{ ('https://github.com/grafana/alloy/releases/download/v'
-          ~ monitoring_agent_version ~ '/alloy-linux-'
-          ~ _monitoring_agent_arch ~ '.zip') }}
-    dest: "/tmp/alloy-{{ monitoring_agent_version }}.linux-{{ _monitoring_agent_arch }}.zip"
-    checksum: "sha256:{{ monitoring_agent_checksums[_monitoring_agent_arch] }}"
-    owner: root
-    group: root
-    mode: '0644'
+  ansible.builtin.stat:
+    path: "{{ monitoring_agent_install_dir }}/alloy"
+  register: _monitoring_agent_binary_stat
 
-- name: Create Alloy extraction directory
+- name: Stage and install Grafana Alloy
+  when: not _monitoring_agent_binary_stat.stat.exists
+  block:
+    - name: Create Alloy staging directories
+      become: true
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: root
+        group: root
+        mode: '0700'
+      loop:
+        - "{{ monitoring_agent_staging_dir }}"
+        - "{{ monitoring_agent_extract_dir }}"
+
+    - name: Download Grafana Alloy
+      become: true
+      ansible.builtin.get_url:
+        url: >-
+          {{ ('https://github.com/grafana/alloy/releases/download/v'
+              ~ monitoring_agent_version ~ '/alloy-linux-'
+              ~ _monitoring_agent_arch ~ '.zip') }}
+        dest: >-
+          {{ monitoring_agent_staging_dir }}/alloy-{{ monitoring_agent_version }}.linux-{{ _monitoring_agent_arch }}.zip
+        checksum: "sha256:{{ monitoring_agent_checksums[_monitoring_agent_arch] }}"
+        owner: root
+        group: root
+        mode: '0644'
+
+    - name: Extract Grafana Alloy archive
+      become: true
+      ansible.builtin.unarchive:
+        src: >-
+          {{ monitoring_agent_staging_dir }}/alloy-{{ monitoring_agent_version }}.linux-{{ _monitoring_agent_arch }}.zip
+        dest: "{{ monitoring_agent_extract_dir }}"
+        remote_src: true
+        creates: "{{ monitoring_agent_extract_dir }}/alloy-linux-{{ _monitoring_agent_arch }}"
+        owner: root
+        group: root
+
+    - name: Install Grafana Alloy binary
+      become: true
+      ansible.builtin.copy:
+        src: "{{ monitoring_agent_extract_dir }}/alloy-linux-{{ _monitoring_agent_arch }}"
+        dest: "{{ monitoring_agent_install_dir }}/alloy"
+        remote_src: true
+        owner: root
+        group: root
+        mode: '0755'
+      register: _monitoring_agent_binary
+      notify: Restart alloy
+
+- name: Remove Alloy staging directory
   become: true
   ansible.builtin.file:
-    path: "/tmp/alloy-extract-{{ monitoring_agent_version }}-{{ _monitoring_agent_arch }}"
-    state: directory
-    owner: root
-    group: root
-    mode: '0700'
-
-- name: Extract Grafana Alloy archive
-  become: true
-  ansible.builtin.unarchive:
-    src: "/tmp/alloy-{{ monitoring_agent_version }}.linux-{{ _monitoring_agent_arch }}.zip"
-    dest: "/tmp/alloy-extract-{{ monitoring_agent_version }}-{{ _monitoring_agent_arch }}"
-    remote_src: true
-    creates: >-
-      /tmp/alloy-extract-{{ monitoring_agent_version }}-{{ _monitoring_agent_arch }}/alloy-linux-{{ _monitoring_agent_arch }}
-    owner: root
-    group: root
-
-- name: Install Grafana Alloy binary
-  become: true
-  ansible.builtin.copy:
-    src: >-
-      /tmp/alloy-extract-{{ monitoring_agent_version }}-{{ _monitoring_agent_arch }}/alloy-linux-{{ _monitoring_agent_arch }}
-    dest: "{{ monitoring_agent_install_dir }}/alloy"
-    remote_src: true
-    owner: root
-    group: root
-    mode: '0755'
-  register: _monitoring_agent_binary
-  notify: Restart alloy
+    path: "{{ monitoring_agent_staging_dir }}"
+    state: absent
 
 - name: Link Grafana Alloy binary
   become: true
@@ -108,6 +126,25 @@
     state: link
   register: _monitoring_agent_link
   notify: Restart alloy
+
+- name: Find old Grafana Alloy install directories
+  become: true
+  ansible.builtin.find:
+    paths: "{{ monitoring_agent_install_root }}"
+    patterns: "alloy-*"
+    file_type: directory
+    recurse: false
+  register: _monitoring_agent_old_install_dirs
+
+- name: Remove old Grafana Alloy install directories
+  become: true
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: "{{ _monitoring_agent_old_install_dirs.files }}"
+  loop_control:
+    label: "{{ item.path }}"
+  when: item.path != monitoring_agent_install_dir
 
 - name: Write Alloy remote-write password
   become: true

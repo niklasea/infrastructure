@@ -7,7 +7,11 @@ monitoring_agent_checksums:
   amd64: 4f29754be839b01d336fc5cc1432a78f8e8c1dc6b827cc92d9f5adfcea5a7863
   arm64: 82e611a85d32abc4976975c536e86ed9b0130d37474c760bb403f3122f039aeb
 
-monitoring_agent_install_dir: "/usr/local/lib/alloy-{{ monitoring_agent_version }}"
+monitoring_agent_install_root: /usr/local/lib
+monitoring_agent_install_dir: "{{ monitoring_agent_install_root }}/alloy-{{ monitoring_agent_version }}"
+monitoring_agent_staging_dir: "{{ monitoring_agent_install_dir }}/.staging"
+monitoring_agent_extract_dir: >-
+  {{ monitoring_agent_staging_dir }}/extract-{{ monitoring_agent_version }}-{{ _monitoring_agent_arch }}
 monitoring_agent_config_dir: /etc/alloy
 monitoring_agent_config_file: "{{ monitoring_agent_config_dir }}/config.alloy"
 monitoring_agent_password_file: "{{ monitoring_agent_config_dir }}/remote_write_password"
