@@ -324,9 +324,9 @@ export default Plugin.define({
           state.switched = false
           return
         }
+        if (Date.now() - state.switchedAt < cooldownMs) return
         state.tried = new Set()
         state.switched = false
-        if (Date.now() - state.switchedAt < cooldownMs) return
         await ctx.session.switchModel({ sessionID, model: state.originalModel })
         if (sessions.get(sessionID) !== state) return
         sessions.delete(sessionID)
