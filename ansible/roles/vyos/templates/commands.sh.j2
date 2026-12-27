@@ -98,6 +98,9 @@ set service dhcp-server shared-network-name {{ interface.name }} name-server '{{
 set service dhcp-server shared-network-name {{ interface.name }} subnet '{{ interface.subnet }}' static-mapping '{{ client_name }}' ip-address '{{ values.ipv4_address }}'
 set service dhcp-server shared-network-name {{ interface.name }} subnet '{{ interface.subnet }}' static-mapping '{{ client_name }}' mac-address '{{ values.hardware_address }}'
 {% endif %}
+{% if values.ipv4_address is in vyos_dns_server_addresses %}
+set service dhcp-server shared-network-name {{ interface.name }} subnet '{{ interface.subnet }}' static-mapping '{{ client_name }}' static-mapping-parameters "option domain-name-servers {{ current_interface_gateway }};"
+{% endif %}
 {% endfor %}
 {% endif %}
 set service dns forwarding listen-address '{{ current_interface_gateway }}'
