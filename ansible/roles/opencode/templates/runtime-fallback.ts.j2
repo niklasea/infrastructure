@@ -56,7 +56,8 @@ const FALLBACK_ERROR_TYPES = new Set([
 const BUILTIN_FALLBACK_PATTERNS = [
   /credit(?:s)?\s+balance\s+(?:is\s+)?too\s+low/i,
   /insufficient[-_\s]*(?:credits?|funds?|balance|quota)/i,
-  /(?:out\s+of|no\s+(?:remaining\s+)?)(?:credits?|funds?|balance)/i,
+  /\bout\s+of\s+(?:credits?|funds?)\b/i,
+  /\bno\s+(?:remaining\s+)?(?:credits?|funds?|balance)\b/i,
   /usage\s+limit\b/i,
   /\b(?:account|billing|workspace|plan)\s+quota\b[^\n.]{0,40}\b(?:exceeded|exhausted|reached)\b/i,
   /(?:api[-\s]?key|credentials?)\s+(?:is\s+|are\s+)?missing/i,
