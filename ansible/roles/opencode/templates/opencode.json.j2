@@ -358,9 +358,8 @@
   },
   "plugins": [
     {
-      "package": "{{ opencode_fallback_plugin }}",
+      "package": "/etc/opencode/plugins/runtime-fallback",
       "options": {
-        "timeout_seconds": 600,
         "retryable_error_patterns": [
           "usage limit",
           "5-hour",
@@ -369,7 +368,6 @@
           "credits",
           "cmd_zdr_no_providers"
         ],
-        "notify_on_fallback": true,
         "agents": {
           "build": {
             "fallback_models": {{ opencode_implementer_fallback_models | to_json }}
@@ -1046,12 +1044,7 @@
     },
     {
       "action": "plugin.use",
-      "resource": "opencode-runtime-fallback",
-      "effect": "allow"
-    },
-    {
-      "action": "plugin.use",
-      "resource": "{{ opencode_fallback_plugin }}",
+      "resource": "/etc/opencode/plugins/runtime-fallback",
       "effect": "allow"
     },
     {

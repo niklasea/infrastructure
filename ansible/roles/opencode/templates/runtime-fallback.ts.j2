@@ -1,0 +1,385 @@
+import { Plugin } from "@opencode/plugin"
+
+type ModelRef = { providerID: string, id: string, variant?: string }
+type ChainTarget = { ref: ModelRef, name: string }
+type RequestKind = "primary" | "compaction"
+type SessionState = {
+  tried: Set<string>
+  switched: boolean
+  originalModel?: ModelRef
+  fallbackModel?: ModelRef
+  switchedAt?: number
+}
+type FallbackAgent = { fallback_models?: string | string[] }
+type FallbackOptions = {
+  retry_on_errors?: number[]
+  retryable_error_patterns?: string[]
+  cooldown_seconds?: number
+  fallback_models?: string | string[]
+  agents?: Record<string, FallbackAgent>
+}
+type RetryError = { message: string, status?: number }
+type RetryDecision = { retry: false } | { retry: true, delay: number }
+type RetryEvent = {
+  readonly sessionID: string
+  readonly agent: string
+  readonly model: ModelRef
+  readonly error: RetryError
+  decision: RetryDecision
+}
+type RequestKindEvent = { readonly sessionID: string, readonly kind: RequestKind | "title" | "generate" }
+
+const DEFAULT_RETRY_STATUSES = [
+  401,
+  402,
+  500,
+  502,
+  503,
+  504,
+]
+
+// Cooldown before a later prompt may restore the model that originally failed.
+const DEFAULT_COOLDOWN_SECONDS = 60
+
+// Transient rate limits stay on OpenCode's native same-model retry, while explicit quota patterns still switch.
+const BUILTIN_PATTERNS = [
+  /quota.?exceeded/i,
+  /quota.?protection/i,
+  /key.?limit.?exceeded/i,
+  /usage\s+limit\s+has\s+been\s+reached/i,
+  /service.?unavailable/i,
+  /overloaded/i,
+  /temporarily.?unavailable/i,
+  /credit.*balance.*too.*low/i,
+  /insufficient.?(?:credits?|funds?|balance)/i,
+  /api.?key.?is.?missing/i,
+  /model\s+(?:is\s+)?not\s+(?:found|supported|available)/i,
+  /(?:^|\s)503(?:\s|$)/,
+  /(?:^|\s)529(?:\s|$)/,
+]
+
+/** Parses `provider/model#variant`, treating the default variant as absent. */
+function parseModel(value: unknown): ModelRef | undefined {
+  if (typeof value !== "string") return undefined
+  const slashIndex = value.indexOf("/")
+  if (slashIndex <= 0 || slashIndex === value.length - 1) return undefined
+  const hashIndex = value.indexOf("#", slashIndex + 1)
+  const providerID = value.slice(0, slashIndex)
+  const id = value.slice(slashIndex + 1, hashIndex === -1 ? undefined : hashIndex)
+  const rawVariant = hashIndex === -1 ? undefined : value.slice(hashIndex + 1)
+  if (!providerID || !id || providerID.includes("#")) return undefined
+  if (!rawVariant || rawVariant === "default") return { providerID, id }
+  if (rawVariant.includes("#")) return undefined
+  return { providerID, id, variant: rawVariant }
+}
+
+function modelName(ref: ModelRef): string {
+  if (!ref.variant || ref.variant === "default") return `${ref.providerID}/${ref.id}`
+  return `${ref.providerID}/${ref.id}#${ref.variant}`
+}
+
+function parseChain(value: unknown): ModelRef[] {
+  let models: unknown[] = []
+  if (typeof value === "string") {
+    models = [value]
+  } else if (Array.isArray(value)) {
+    models = value
+  }
+  const chain: ModelRef[] = []
+  for (const model of models) {
+    const ref = parseModel(model)
+    if (ref) chain.push(ref)
+  }
+  return chain
+}
+
+function compilePatterns(value: unknown): RegExp[] {
+  if (!Array.isArray(value)) return []
+  const patterns: RegExp[] = []
+  for (const pattern of value) {
+    if (typeof pattern !== "string") continue
+    try {
+      patterns.push(new RegExp(pattern, "i"))
+    } catch {
+      continue
+    }
+  }
+  return patterns
+}
+
+/** Builds the fallback status set, excluding transient rate-limit statuses even if configured. */
+function buildRetryStatuses(value: unknown): Set<number> {
+  let configured: unknown[] = DEFAULT_RETRY_STATUSES
+  if (Array.isArray(value)) configured = value
+  const statuses = new Set<number>()
+  for (const status of configured) {
+    if (typeof status !== "number" || status === 429) continue
+    statuses.add(status)
+  }
+  return statuses
+}
+
+/** Resolves the restore cooldown in milliseconds, falling back to the default for invalid options. */
+function resolveCooldownMs(value: unknown): number {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
+    return DEFAULT_COOLDOWN_SECONDS * 1000
+  }
+  return value * 1000
+}
+
+export default Plugin.define({
+  id: "runtime-fallback",
+  async setup(ctx) {
+    const options = (ctx.options ?? {}) as FallbackOptions
+    const agentChains = readAgentChains(options.agents)
+    const globalChain = parseChain(options.fallback_models)
+    const retryStatuses = buildRetryStatuses(options.retry_on_errors)
+    const customPatterns = compilePatterns(options.retryable_error_patterns)
+    const cooldownMs = resolveCooldownMs(options.cooldown_seconds)
+    const sessions = new Map<string, SessionState>()
+    const requestKinds = new Map<string, RequestKind>()
+    let inventory: Map<string, Set<string>> | undefined
+
+    function readAgentChains(agents: FallbackOptions["agents"]): Map<string, ModelRef[]> {
+      const chains = new Map<string, ModelRef[]>()
+      for (const [agent, config] of Object.entries(agents ?? {})) {
+        if (!config || typeof config !== "object") continue
+        chains.set(agent, parseChain(config.fallback_models))
+      }
+      return chains
+    }
+
+    async function refreshInventory(): Promise<void> {
+      try {
+        const { data } = await ctx.model.list()
+        inventory = new Map(data.filter((model) => model.enabled).map((model) => [
+          `${model.providerID}/${model.id}`,
+          new Set(model.variants.map((variant) => String(variant.id))),
+        ]))
+      } catch {
+        inventory = undefined
+      }
+    }
+
+    function isAvailable(ref: ModelRef): boolean {
+      if (!inventory) return true
+      const variants = inventory.get(`${ref.providerID}/${ref.id}`)
+      if (!variants) return false
+      if (!ref.variant || ref.variant === "default") return true
+      return variants.has(ref.variant)
+    }
+
+    /** Adds Command Code free twins after every paid entry when the runtime inventory offers them. */
+    function freeTwinTargets(configured: ModelRef[]): ChainTarget[] {
+      const targets: ChainTarget[] = []
+      for (const ref of configured) {
+        if (ref.providerID !== "command-code") continue
+        const variants = inventory?.get(`opencode/${ref.id}-free`)
+        if (!variants) continue
+        const variant = ref.variant && variants.has(ref.variant) ? ref.variant : undefined
+        const freeRef: ModelRef = { providerID: "opencode", id: `${ref.id}-free`, ...(variant ? { variant } : {}) }
+        targets.push({ ref: freeRef, name: modelName(freeRef) })
+      }
+      return targets
+    }
+
+    /** Builds the ordered, deduplicated, currently available fallback chain. */
+    function resolveChain(configured: ModelRef[]): ChainTarget[] {
+      const paid = configured.map((ref) => ({ ref, name: modelName(ref) }))
+      const free = freeTwinTargets(configured)
+      const seen = new Set<string>()
+      const resolved: ChainTarget[] = []
+      for (const target of [...paid, ...free]) {
+        if (seen.has(target.name)) continue
+        seen.add(target.name)
+        if (isAvailable(target.ref)) resolved.push(target)
+      }
+      return resolved
+    }
+
+    function shouldFallback(error: RetryError): boolean {
+      if (typeof error.status === "number" && retryStatuses.has(error.status)) return true
+      const message = String(error.message ?? "")
+      if (BUILTIN_PATTERNS.some((pattern) => pattern.test(message))) return true
+      return customPatterns.some((pattern) => pattern.test(message))
+    }
+
+    function stateFor(sessionID: string): SessionState {
+      let state = sessions.get(sessionID)
+      if (!state) {
+        state = { tried: new Set(), switched: false }
+        sessions.set(sessionID, state)
+      }
+      return state
+    }
+
+    /** Records the original failed model once and updates the latest fallback target and switch time. */
+    function recordFallbackSwitch(state: SessionState, failedModel: ModelRef, target: ChainTarget): void {
+      if (!state.originalModel) state.originalModel = failedModel
+      state.fallbackModel = target.ref
+      state.switchedAt = Date.now()
+    }
+
+    function resetSession(sessionID: string): void {
+      sessions.delete(sessionID)
+      requestKinds.delete(sessionID)
+    }
+
+    function recordRequestKind(event: RequestKindEvent): void {
+      if (event.kind !== "primary" && event.kind !== "compaction") return
+      requestKinds.set(String(event.sessionID), event.kind)
+    }
+
+    function chainFor(kind: RequestKind, agent: string): ModelRef[] {
+      if (kind === "compaction") {
+        return agentChains.get("compaction") ?? agentChains.get(agent) ?? globalChain
+      }
+      return agentChains.get(agent) ?? globalChain
+    }
+
+    /** Moves the session to the first eligible fallback without retrying the prepared compaction request. */
+    async function switchCompactionFallback(
+      sessionID: string,
+      state: SessionState,
+      failedModel: ModelRef,
+      candidate?: ChainTarget,
+    ): Promise<void> {
+      if (!candidate) return
+      try {
+        await ctx.session.switchModel({ sessionID, model: candidate.ref })
+      } catch (error) {
+        console.error("[runtime-fallback] compaction switchModel failed", { sessionID, model: candidate.name, error: String(error) })
+        state.tried.add(candidate.name)
+        return
+      }
+      if (sessions.get(sessionID) !== state) {
+        await rollbackModel(sessionID, failedModel)
+        return
+      }
+      state.switched = true
+      state.tried.add(candidate.name)
+      recordFallbackSwitch(state, failedModel, candidate)
+    }
+
+    /** Restores the failed model when session state changes while a switch is in flight. */
+    async function rollbackModel(sessionID: string, model: ModelRef): Promise<void> {
+      try {
+        await ctx.session.switchModel({ sessionID, model })
+      } catch (error) {
+        console.error("[runtime-fallback] switchModel rollback failed", { sessionID, error: String(error) })
+      }
+    }
+
+    /** Advances through pending fallbacks and commits retry only after the switch stays valid. */
+    async function handlePrimaryRetry(event: RetryEvent, state: SessionState, candidates: ChainTarget[]): Promise<void> {
+      const sessionID = String(event.sessionID)
+      for (const candidate of candidates) {
+        if (sessions.get(sessionID) !== state) {
+          event.decision = { retry: false }
+          return
+        }
+        try {
+          await ctx.session.switchModel({ sessionID, model: candidate.ref })
+          if (sessions.get(sessionID) !== state) {
+            await rollbackModel(sessionID, event.model)
+            event.decision = { retry: false }
+            return
+          }
+          state.tried.add(candidate.name)
+          state.switched = true
+          recordFallbackSwitch(state, event.model, candidate)
+          event.decision = { retry: true, delay: 0 }
+          return
+        } catch (error) {
+          state.tried.add(candidate.name)
+          console.error("[runtime-fallback] switchModel failed", { sessionID, model: candidate.name, error: String(error) })
+        }
+      }
+      if (state.switched || candidates.length > 0) {
+        event.decision = { retry: false }
+      }
+    }
+
+    /** Restores the original model after cooldown unless the user changed models; clears recovery metadata on manual changes. */
+    async function handlePrompt(sessionID: string): Promise<void> {
+      requestKinds.delete(sessionID)
+      const state = sessions.get(sessionID)
+      if (!state) return
+      if (!state.originalModel || !state.fallbackModel || state.switchedAt === undefined) {
+        sessions.delete(sessionID)
+        return
+      }
+      try {
+        const current = await ctx.session.get({ sessionID })
+        if (sessions.get(sessionID) !== state) return
+        if (!current.model || modelName(current.model) !== modelName(state.fallbackModel)) {
+          // Keep failed-model history so the next fallback advances, but let the next switch record the manual model as original.
+          state.originalModel = undefined
+          state.fallbackModel = undefined
+          state.switchedAt = undefined
+          state.switched = false
+          return
+        }
+        state.tried = new Set()
+        state.switched = false
+        if (Date.now() - state.switchedAt < cooldownMs) return
+        await ctx.session.switchModel({ sessionID, model: state.originalModel })
+        if (sessions.get(sessionID) !== state) return
+        sessions.delete(sessionID)
+      } catch (error) {
+        console.error("[runtime-fallback] original model restore failed", { sessionID, error: String(error) })
+      }
+    }
+
+    await refreshInventory()
+    await ctx.session.hook("model.request", (event) => {
+      recordRequestKind(event)
+    })
+    await ctx.session.hook("prompt", async (event) => {
+      const sessionID = String(event.sessionID)
+      try {
+        await handlePrompt(sessionID)
+      } catch (error) {
+        console.error("[runtime-fallback] prompt handling failed", { sessionID, error: String(error) })
+      }
+    })
+    await ctx.session.hook("retry", async (event) => {
+      const sessionID = String(event.sessionID)
+      const kind = requestKinds.get(sessionID) ?? "primary"
+      const state = stateFor(sessionID)
+      const failedName = modelName(event.model)
+      state.tried.add(failedName)
+      if (!shouldFallback(event.error)) return
+
+      await refreshInventory()
+      if (sessions.get(sessionID) !== state) {
+        event.decision = { retry: false }
+        return
+      }
+      const chain = resolveChain(chainFor(kind, String(event.agent)))
+      const candidates = chain.filter((target) => !state.tried.has(target.name))
+      if (kind === "compaction") {
+        await switchCompactionFallback(sessionID, state, event.model, candidates[0])
+        event.decision = { retry: false }
+        return
+      }
+      await handlePrimaryRetry(event, state, candidates)
+    })
+
+    const controller = new AbortController()
+    void (async () => {
+      try {
+        for await (const event of ctx.event.subscribe({
+          types: ["session.deleted", "session.execution.interrupted"],
+          signal: controller.signal,
+        })) {
+          resetSession(String(event.data.sessionID))
+        }
+      } catch {
+        return
+      }
+    })()
+
+    return () => controller.abort()
+  },
+})
