@@ -1,5 +1,5 @@
 ---
-monitoring_docker_telegraf_version: "1.41.0"
+monitoring_docker_telegraf_major_version: "1"
 monitoring_docker_telegraf_config_dir: /etc/telegraf
 monitoring_docker_telegraf_config_file: "{{ monitoring_docker_telegraf_config_dir }}/telegraf.conf"
 monitoring_docker_telegraf_listen_address: "127.0.0.1:{{ monitoring_docker_telegraf_port | default(9273) }}"

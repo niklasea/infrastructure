@@ -15,6 +15,6 @@
 - name: Install Grafana Alloy
   become: true
   ansible.builtin.apt:
-    name: "alloy={{ monitoring_agent_version }}-1"
+    name: "alloy={{ monitoring_agent_major_version }}.*"
     state: present
     update_cache: true

@@ -1,5 +1,5 @@
 ---
-monitoring_agent_version: "1.23.0"
+monitoring_agent_major_version: "1"
 monitoring_agent_config_dir: /etc/alloy
 monitoring_agent_config_file: "{{ monitoring_agent_config_dir }}/config.alloy"
 monitoring_agent_password_file: "{{ monitoring_agent_config_dir }}/remote_write_password"
