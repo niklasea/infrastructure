@@ -12,24 +12,24 @@ type SessionState = {
 }
 type FallbackAgent = { fallback_models?: string | string[] }
 type FallbackOptions = {
-  retry_on_errors?: number[]
-  retryable_error_patterns?: string[]
+  fallback_statuses?: number[]
+  fallback_patterns?: string[]
   cooldown_seconds?: number
   fallback_models?: string | string[]
   agents?: Record<string, FallbackAgent>
 }
-type RetryError = { message: string, status?: number }
-type RetryDecision = { retry: false } | { retry: true, delay: number }
-type RetryEvent = {
+type RetryHookError = { message: string, status?: number }
+type RetryHookDecision = { retry: false } | { retry: true, delay: number }
+type RetryHookEvent = {
   readonly sessionID: string
   readonly agent: string
   readonly model: ModelRef
-  readonly error: RetryError
-  decision: RetryDecision
+  readonly error: RetryHookError
+  decision: RetryHookDecision
 }
 type RequestKindEvent = { readonly sessionID: string, readonly kind: RequestKind | "title" | "generate" }
 
-const DEFAULT_RETRY_STATUSES = [
+const DEFAULT_FALLBACK_STATUSES = [
   401,
   402,
   500,
@@ -41,12 +41,8 @@ const DEFAULT_RETRY_STATUSES = [
 // Cooldown before a later prompt may restore the model that originally failed.
 const DEFAULT_COOLDOWN_SECONDS = 60
 
-/**
- * Message patterns that switch models rather than staying on OpenCode's native same-model retry.
- * Pure rate limits and status 429 stay on native retry; quota/billing, provider availability,
- * missing-key, and missing-model failures switch.
- */
-const NON_RATE_LIMIT_FALLBACK_PATTERNS = [
+// Built-in message patterns that trigger a fallback to another model.
+const BUILTIN_FALLBACK_PATTERNS = [
   // Quota and usage limits.
   /quota.?exceeded/i,
   /quota.?protection/i,
@@ -102,7 +98,7 @@ function parseChain(value: unknown): ModelRef[] {
   return chain
 }
 
-function compilePatterns(value: unknown): RegExp[] {
+function compileFallbackPatterns(value: unknown): RegExp[] {
   if (!Array.isArray(value)) return []
   const patterns: RegExp[] = []
   for (const pattern of value) {
@@ -116,9 +112,9 @@ function compilePatterns(value: unknown): RegExp[] {
   return patterns
 }
 
-/** Builds the fallback status set, excluding transient rate-limit statuses even if configured. */
-function buildRetryStatuses(value: unknown): Set<number> {
-  let configured: unknown[] = DEFAULT_RETRY_STATUSES
+/** Builds the fallback status set, deliberately excluding transient rate-limit status 429 even if configured. */
+function buildFallbackStatuses(value: unknown): Set<number> {
+  let configured: unknown[] = DEFAULT_FALLBACK_STATUSES
   if (Array.isArray(value)) configured = value
   const statuses = new Set<number>()
   for (const status of configured) {
@@ -142,8 +138,9 @@ export default Plugin.define({
     const options = (ctx.options ?? {}) as FallbackOptions
     const agentChains = readAgentChains(options.agents)
     const globalChain = parseChain(options.fallback_models)
-    const retryStatuses = buildRetryStatuses(options.retry_on_errors)
-    const customPatterns = compilePatterns(options.retryable_error_patterns)
+    const fallbackStatuses = buildFallbackStatuses(options.fallback_statuses)
+    const configuredFallbackPatterns = compileFallbackPatterns(options.fallback_patterns)
+    const fallbackPatterns = [...BUILTIN_FALLBACK_PATTERNS, ...configuredFallbackPatterns]
     const cooldownMs = resolveCooldownMs(options.cooldown_seconds)
     const sessions = new Map<string, SessionState>()
     const requestKinds = new Map<string, RequestKind>()
@@ -206,11 +203,16 @@ export default Plugin.define({
       return resolved
     }
 
-    function shouldFallback(error: RetryError): boolean {
-      if (typeof error.status === "number" && retryStatuses.has(error.status)) return true
+    /**
+     * Fallback triggers are status codes and built-in/configured message patterns; a match switches models.
+     * Transient rate limits and status 429 are deliberately excluded so OpenCode natively retries the same
+     * model; the retry hook is only where this plugin sets that host retry decision. Quota/billing, provider
+     * availability, missing-key, and missing-model failures switch models.
+     */
+    function shouldFallback(error: RetryHookError): boolean {
+      if (typeof error.status === "number" && fallbackStatuses.has(error.status)) return true
       const message = String(error.message ?? "")
-      if (NON_RATE_LIMIT_FALLBACK_PATTERNS.some((pattern) => pattern.test(message))) return true
-      return customPatterns.some((pattern) => pattern.test(message))
+      return fallbackPatterns.some((pattern) => pattern.test(message))
     }
 
     function stateFor(sessionID: string): SessionState {
@@ -280,7 +282,7 @@ export default Plugin.define({
     }
 
     /** Advances through pending fallbacks and commits retry only after the switch stays valid. */
-    async function handlePrimaryRetry(event: RetryEvent, state: SessionState, candidates: ChainTarget[]): Promise<void> {
+    async function handlePrimaryFallback(event: RetryHookEvent, state: SessionState, candidates: ChainTarget[]): Promise<void> {
       const sessionID = String(event.sessionID)
       for (const candidate of candidates) {
         if (sessions.get(sessionID) !== state) {
@@ -352,6 +354,7 @@ export default Plugin.define({
         console.error("[runtime-fallback] prompt handling failed", { sessionID, error: String(error) })
       }
     })
+    // The retry hook is where the plugin sets OpenCode's host retry decision for the failed request.
     await ctx.session.hook("retry", async (event) => {
       const sessionID = String(event.sessionID)
       const kind = requestKinds.get(sessionID) ?? "primary"
@@ -372,7 +375,7 @@ export default Plugin.define({
         event.decision = { retry: false }
         return
       }
-      await handlePrimaryRetry(event, state, candidates)
+      await handlePrimaryFallback(event, state, candidates)
     })
 
     const controller = new AbortController()
