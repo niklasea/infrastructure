@@ -4,13 +4,6 @@
     _monitoring_agent_arch: >-
       {{ monitoring_agent_arch_map[ansible_facts['architecture']] | default('') }}
 
-- name: Normalize Alloy install directory path
-  ansible.builtin.set_fact:
-    _monitoring_agent_install_dir_normalized: >-
-      {{ monitoring_agent_install_dir
-         | regex_replace('/+', '/')
-         | regex_replace('/$', '') }}
-
 - name: Create alloy group
   become: true
   ansible.builtin.group:
@@ -65,49 +58,10 @@
   become: true
   ansible.builtin.stat:
     path: "{{ monitoring_agent_install_dir }}/alloy"
-    checksum_algorithm: sha256
-    get_checksum: true
-    follow: false
   register: _monitoring_agent_binary_stat
 
-- name: Check installed Grafana Alloy binary checksum marker
-  become: true
-  ansible.builtin.stat:
-    path: "{{ monitoring_agent_binary_checksum_file }}"
-    follow: false
-  register: _monitoring_agent_binary_checksum_stat
-
-- name: Read installed Grafana Alloy binary checksum marker
-  become: true
-  ansible.builtin.slurp:
-    src: "{{ monitoring_agent_binary_checksum_file }}"
-  register: _monitoring_agent_binary_checksum_marker
-  when: >-
-    _monitoring_agent_binary_stat.stat.exists
-    and (_monitoring_agent_binary_stat.stat.isreg | default(false))
-    and _monitoring_agent_binary_checksum_stat.stat.exists
-    and (_monitoring_agent_binary_checksum_stat.stat.isreg | default(false))
-
-- name: Determine whether installed Grafana Alloy binary is valid
-  ansible.builtin.set_fact:
-    _monitoring_agent_binary_valid: >-
-      {{
-        (_monitoring_agent_binary_stat.stat.isreg | default(false))
-        and ((_monitoring_agent_binary_stat.stat.mode | default('')) == '0755')
-        and ((_monitoring_agent_binary_stat.stat.pw_name | default('')) == 'root')
-        and ((_monitoring_agent_binary_stat.stat.gr_name | default('')) == 'root')
-        and (_monitoring_agent_binary_checksum_stat.stat.isreg | default(false))
-        and ((_monitoring_agent_binary_checksum_stat.stat.mode | default('')) == '0600')
-        and ((_monitoring_agent_binary_checksum_stat.stat.pw_name | default('')) == 'root')
-        and ((_monitoring_agent_binary_checksum_stat.stat.gr_name | default('')) == 'root')
-        and (((_monitoring_agent_binary_checksum_marker.content | default(''))
-              | b64decode | trim)
-             == (_monitoring_agent_binary_stat.stat.checksum | default('')))
-        and ((_monitoring_agent_binary_stat.stat.checksum | default('')) != '')
-      }}
-
-- name: Stage and install Grafana Alloy
-  when: not (_monitoring_agent_binary_valid | bool)
+- name: Install Grafana Alloy
+  when: not _monitoring_agent_binary_stat.stat.exists
   block:
     - name: Create Alloy staging directories
       become: true
@@ -157,29 +111,41 @@
       register: _monitoring_agent_binary
       notify: Restart alloy
 
-    - name: Calculate installed Grafana Alloy binary checksum
-      become: true
-      ansible.builtin.stat:
-        path: "{{ monitoring_agent_install_dir }}/alloy"
-        checksum_algorithm: sha256
-      register: _monitoring_agent_installed_binary_stat
-      when: not ansible_check_mode
-
-    - name: Record installed Grafana Alloy binary checksum
-      become: true
-      ansible.builtin.copy:
-        content: "{{ _monitoring_agent_installed_binary_stat.stat.checksum }}\n"
-        dest: "{{ monitoring_agent_binary_checksum_file }}"
-        owner: root
-        group: root
-        mode: '0600'
-      when: not ansible_check_mode
-
 - name: Remove Alloy staging directory
   become: true
   ansible.builtin.file:
     path: "{{ monitoring_agent_staging_dir }}"
     state: absent
+
+- name: Link Grafana Alloy binary
+  become: true
+  ansible.builtin.file:
+    src: "{{ monitoring_agent_install_dir }}/alloy"
+    dest: /usr/local/bin/alloy
+    state: link
+  register: _monitoring_agent_link
+  notify: Restart alloy
+
+- name: Find old Grafana Alloy install directories
+  become: true
+  ansible.builtin.find:
+    paths: "{{ monitoring_agent_install_dir | dirname }}"
+    file_type: directory
+    recurse: false
+    use_regex: true
+    patterns:
+      - '^alloy-[0-9]+\.[0-9]+\.[0-9]+$'
+  register: _monitoring_agent_old_install_dirs
+
+- name: Remove old Grafana Alloy install directories
+  become: true
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: "{{ _monitoring_agent_old_install_dirs.files }}"
+  loop_control:
+    label: "{{ item.path }}"
+  when: item.path != monitoring_agent_install_dir
 
 - name: Write Alloy remote-write password
   become: true
@@ -217,18 +183,6 @@
   register: _monitoring_agent_templates
   notify: Restart alloy
 
-- name: Link Grafana Alloy binary
-  become: true
-  ansible.builtin.file:
-    src: "{{ monitoring_agent_install_dir }}/alloy"
-    dest: /usr/local/bin/alloy
-    state: link
-  register: _monitoring_agent_link
-  notify: Restart alloy
-
-- name: Apply Grafana Alloy handler restarts
-  ansible.builtin.meta: flush_handlers
-
 - name: Start Grafana Alloy
   become: true
   ansible.builtin.systemd_service:
@@ -236,85 +190,3 @@
     enabled: true
     state: started
     daemon_reload: "{{ _monitoring_agent_templates is changed }}"
-
-- name: Query running Grafana Alloy main PID  # noqa: command-instead-of-module
-  become: true
-  ansible.builtin.command:
-    argv:
-      - systemctl
-      - show
-      - --property=MainPID
-      - --value
-      - alloy.service
-  register: _monitoring_agent_main_pid
-  changed_when: false
-  check_mode: false
-
-- name: Resolve running Grafana Alloy executable
-  become: true
-  ansible.builtin.command:
-    argv:
-      - readlink
-      - -f
-      - "/proc/{{ _monitoring_agent_main_pid.stdout | trim }}/exe"
-  register: _monitoring_agent_running_exe
-  changed_when: false
-  check_mode: false
-  failed_when: false
-  when: (_monitoring_agent_main_pid.stdout | trim | int) > 0
-
-- name: Resolve expected Grafana Alloy executable
-  become: true
-  ansible.builtin.command:
-    argv:
-      - readlink
-      - -f
-      - "{{ monitoring_agent_install_dir }}/alloy"
-  register: _monitoring_agent_expected_exe
-  changed_when: false
-  check_mode: false
-  failed_when: false
-
-- name: Restart Grafana Alloy on the current installed binary
-  become: true
-  ansible.builtin.systemd_service:
-    name: alloy
-    state: restarted
-    daemon_reload: true
-  when: >-
-    (_monitoring_agent_main_pid.stdout | trim | int) == 0
-    or ((_monitoring_agent_running_exe.stdout | default('') | trim)
-        != (_monitoring_agent_expected_exe.stdout | default('') | trim))
-
-- name: Wait for Grafana Alloy readiness endpoint
-  ansible.builtin.uri:
-    url: "http://{{ monitoring_agent_http_listen_address }}/-/ready"
-    method: GET
-  register: _monitoring_agent_readiness
-  retries: "{{ monitoring_agent_readiness_retries }}"
-  delay: "{{ monitoring_agent_readiness_delay }}"
-  until: _monitoring_agent_readiness.status | default(0) == 200
-  when: not ansible_check_mode
-
-- name: Find old Grafana Alloy install directories
-  become: true
-  ansible.builtin.find:
-    paths: "{{ monitoring_agent_install_root }}"
-    use_regex: true
-    patterns:
-      - '^alloy-[0-9]+\.[0-9]+\.[0-9]+$'
-    file_type: directory
-    recurse: false
-  register: _monitoring_agent_old_install_dirs
-
-- name: Remove old Grafana Alloy install directories
-  become: true
-  ansible.builtin.file:
-    path: "{{ item.path }}"
-    state: absent
-  loop: "{{ _monitoring_agent_old_install_dirs.files }}"
-  loop_control:
-    label: "{{ item.path }}"
-  when: >-
-    (item.path | regex_replace('/+', '/') | regex_replace('/$', ''))
-    != _monitoring_agent_install_dir_normalized
