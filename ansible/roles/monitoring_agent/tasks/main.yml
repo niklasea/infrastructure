@@ -73,7 +73,7 @@
   register: _monitoring_agent_link
   notify: Restart alloy
 
-- name: Clean up Grafana Alloy staging and old installs
+- name: Clean up old Grafana Alloy install directories
   ansible.builtin.import_tasks: cleanup.yml
 
 - name: Write Alloy remote-write password
