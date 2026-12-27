@@ -73,9 +73,6 @@
   register: _monitoring_agent_link
   notify: Restart alloy
 
-- name: Clean up old Grafana Alloy install directories
-  ansible.builtin.import_tasks: cleanup.yml
-
 - name: Write Alloy remote-write password
   become: true
   ansible.builtin.copy:
@@ -119,3 +116,6 @@
     enabled: true
     state: started
     daemon_reload: "{{ _monitoring_agent_templates is changed }}"
+
+- name: Clean up old Grafana Alloy install directories
+  ansible.builtin.import_tasks: cleanup.yml
