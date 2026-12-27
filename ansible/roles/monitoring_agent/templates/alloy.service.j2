@@ -7,7 +7,7 @@ After=network-online.target
 Type=simple
 User=alloy
 Group=alloy
-ExecStart=/usr/local/bin/alloy run --storage.path={{ monitoring_agent_data_dir }} --server.http.listen-addr={{ monitoring_agent_http_listen_address }} --disable-reporting {{ monitoring_agent_config_file }}
+ExecStart=/usr/bin/alloy run --storage.path={{ monitoring_agent_data_dir }} --server.http.listen-addr={{ monitoring_agent_http_listen_address }} --disable-reporting {{ monitoring_agent_config_file }}
 Restart=on-failure
 RestartSec=5s
 NoNewPrivileges=true
