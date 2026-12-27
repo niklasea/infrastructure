@@ -1,0 +1,88 @@
+---
+groups:
+  - name: proxmox-alerts
+    rules:
+      - alert: ProxmoxExporterDown
+        expr: up{job="pve"} == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Proxmox exporter is unreachable"
+          description: >-
+            Prometheus cannot scrape pve-exporter ({{ $labels.instance }})
+            for 5 minutes.
+
+      - alert: ProxmoxNodeDown
+        expr: pve_up{job="pve",id=~"node/.+"} == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Proxmox node {{ $labels.id }} is offline"
+          description: >-
+            Proxmox node {{ $labels.id }} has been offline for 5 minutes.
+
+      - alert: ProxmoxClusterNotQuorate
+        expr: pve_up{job="pve",id=~"cluster/.+"} == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Proxmox cluster {{ $labels.id }} is not quorate"
+          description: >-
+            Proxmox cluster {{ $labels.id }} has been without quorum for 5
+            minutes.
+
+      - alert: ProxmoxStorageUnavailable
+        expr: pve_up{job="pve",id=~"storage/.+"} == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Proxmox storage {{ $labels.id }} is unavailable"
+          description: >-
+            Proxmox storage {{ $labels.id }} has been unavailable for 5
+            minutes.
+
+      - alert: ProxmoxStorageSpaceLowWarning
+        expr: >-
+          pve_disk_usage_bytes{job="pve",id=~"storage/.+"}
+          / (pve_disk_size_bytes{job="pve",id=~"storage/.+"} > 0)
+          > 0.85
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Proxmox storage {{ $labels.id }} space low"
+          description: >-
+            Proxmox storage {{ $labels.id }} is using
+            {{ $value | humanizePercentage }} of its capacity.
+
+      - alert: ProxmoxStorageSpaceCritical
+        expr: >-
+          pve_disk_usage_bytes{job="pve",id=~"storage/.+"}
+          / (pve_disk_size_bytes{job="pve",id=~"storage/.+"} > 0)
+          > 0.95
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Proxmox storage {{ $labels.id }} space critical"
+          description: >-
+            Proxmox storage {{ $labels.id }} is using
+            {{ $value | humanizePercentage }} of its capacity.
+
+      - alert: ProxmoxGuestDown
+        expr: >-
+          (pve_up{job="pve",id=~"qemu/.+|lxc/.+"} == 0)
+          * on(id) group_left(name,node)
+          pve_guest_info{job="pve",template!="1"}
+        for: 5m
+        labels:
+          severity: error
+        annotations:
+          summary: "Proxmox guest {{ $labels.name }} is down"
+          description: >-
+            Proxmox guest {{ $labels.name }} ({{ $labels.id }}) on node
+            {{ $labels.node }} has been down for 5 minutes.
