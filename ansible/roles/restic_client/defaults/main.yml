@@ -9,6 +9,7 @@ restic_client_config_dir: /etc/restic
 restic_client_password_file: "{{ restic_client_config_dir }}/password"
 restic_client_cache_dir: /var/cache/restic
 restic_client_staging_dir: /var/backups/restic-staging
+restic_client_install_staging_dir: /usr/local/lib/restic-client/.staging
 restic_client_excludes_file: "{{ restic_client_config_dir }}/excludes"
 restic_client_job_dir: /usr/local/lib/restic/jobs
 

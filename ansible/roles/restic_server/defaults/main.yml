@@ -6,7 +6,8 @@ restic_server_rest_server_version: "0.14.0"
 restic_server_rest_server_sha256: "4c9c95bc079a0334e81fad379b19dc5c3353c71c2c88d652cafce2081c2b1c66"
 restic_server_rest_server_url: "https://github.com/restic/rest-server/releases/download/v{{ restic_server_rest_server_version }}"
 restic_server_rest_server_archive: "rest-server_{{ restic_server_rest_server_version }}_linux_amd64.tar.gz"
-restic_server_rest_server_extract_dir: "/tmp/rest-server_{{ restic_server_rest_server_version }}_linux_amd64"
+restic_server_staging_dir: /usr/local/lib/restic-server/.staging
+restic_server_rest_server_extract_dir: "{{ restic_server_staging_dir }}/rest-server"
 
 restic_server_user: restic
 restic_server_group: restic
