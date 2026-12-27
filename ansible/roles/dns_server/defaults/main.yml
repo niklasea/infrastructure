@@ -3,9 +3,6 @@ dns_server_compose_dir: /etc/compose/dns_server
 # Publish on the IPv4 wildcard; firewall DOCKER-USER rules restrict access.
 dns_server_listen_addresses:
   - '0.0.0.0'
-# Interfaces that must exist before blocky starts, for listen addresses that
-# are provided by a tunnel rather than by the host's primary network.
-dns_server_wait_interfaces: []
 dns_server_upstream_servers:
   - domain: one.one.one.one
     ips:

@@ -52,9 +52,23 @@ resource "hcloud_firewall" "wireguard-sin-firewall" {
     description = "Allow the Singapore router DNS tunnel"
     direction   = "in"
     protocol    = "udp"
-    port        = "51821"
+    port        = "51819"
     source_ips  = ["0.0.0.0/0"]
   }
+}
+
+locals {
+  firewall_ids = {
+    ssh-only      = hcloud_firewall.ssh-only-firewall.id
+    webserver     = hcloud_firewall.webserver-firewall.id
+    netbird       = hcloud_firewall.netbird-stun-firewall.id
+    wireguard-sin = hcloud_firewall.wireguard-sin-firewall.id
+  }
+  default_firewall_ids = [
+    local.firewall_ids["ssh-only"],
+    local.firewall_ids["webserver"],
+    local.firewall_ids["netbird"]
+  ]
 }
 
 # A single resource block provisions every server in the map
@@ -68,13 +82,8 @@ resource "hcloud_server" "nodes" {
   labels      = each.value.labels
 
   firewall_ids = concat(
-    [
-      hcloud_firewall.ssh-only-firewall.id,
-      hcloud_firewall.webserver-firewall.id,
-      hcloud_firewall.netbird-stun-firewall.id
-    ],
-    # The Singapore router terminates its DNS tunnel on this host.
-    each.key == "kubernetes-sin" ? [hcloud_firewall.wireguard-sin-firewall.id] : []
+    local.default_firewall_ids,
+    [for name in each.value.extra_firewalls : local.firewall_ids[name]]
   )
   user_data = templatefile("${path.module}/cloud-init.tftpl",
     {
