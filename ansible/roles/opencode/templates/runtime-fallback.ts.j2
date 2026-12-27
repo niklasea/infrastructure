@@ -41,19 +41,28 @@ const DEFAULT_RETRY_STATUSES = [
 // Cooldown before a later prompt may restore the model that originally failed.
 const DEFAULT_COOLDOWN_SECONDS = 60
 
-// Transient rate limits stay on OpenCode's native same-model retry, while explicit quota patterns still switch.
-const BUILTIN_PATTERNS = [
+/**
+ * Message patterns that switch models rather than staying on OpenCode's native same-model retry.
+ * Pure rate limits and status 429 stay on native retry; quota/billing, provider availability,
+ * missing-key, and missing-model failures switch.
+ */
+const NON_RATE_LIMIT_FALLBACK_PATTERNS = [
+  // Quota and usage limits.
   /quota.?exceeded/i,
   /quota.?protection/i,
   /key.?limit.?exceeded/i,
   /usage\s+limit\s+has\s+been\s+reached/i,
+  // Provider availability.
   /service.?unavailable/i,
   /overloaded/i,
   /temporarily.?unavailable/i,
+  // Billing balance and funds.
   /credit.*balance.*too.*low/i,
   /insufficient.?(?:credits?|funds?|balance)/i,
+  // Missing credentials or models.
   /api.?key.?is.?missing/i,
   /model\s+(?:is\s+)?not\s+(?:found|supported|available)/i,
+  // Provider availability statuses.
   /(?:^|\s)503(?:\s|$)/,
   /(?:^|\s)529(?:\s|$)/,
 ]
@@ -200,7 +209,7 @@ export default Plugin.define({
     function shouldFallback(error: RetryError): boolean {
       if (typeof error.status === "number" && retryStatuses.has(error.status)) return true
       const message = String(error.message ?? "")
-      if (BUILTIN_PATTERNS.some((pattern) => pattern.test(message))) return true
+      if (NON_RATE_LIMIT_FALLBACK_PATTERNS.some((pattern) => pattern.test(message))) return true
       return customPatterns.some((pattern) => pattern.test(message))
     }
 
