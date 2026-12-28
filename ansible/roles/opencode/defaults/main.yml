@@ -109,7 +109,7 @@ opencode_disable_claude_code: true
 
 # Sandbox-writable raw handoff input, mounted in the container at
 # /home/opencode/handoff and bound into the sandbox shell at
-# /tmp/opencode/handoff.
+# /tmp/opencode/handoff, which is also the sandbox TMPDIR.
 opencode_handoff_dir: "{{ opencode_data_dir }}/handoff"
 # Server-only export mounted at /tmp/opencode. It holds server-owned uploads in
 # uploads/ and the synced handoff in handoff/. A sync helper copies only regular

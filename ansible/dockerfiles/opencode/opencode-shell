@@ -6,12 +6,13 @@ case "$cwd" in
   /workspace|/workspace/*) ;;
   *) cwd=/workspace ;;
 esac
-# /tmp/opencode is a private scratch root in the sandbox tmpfs. Expose the raw
-# handoff writable under /tmp/opencode/handoff so sandboxed commands can pass
-# files to the server. Keeping handoff in its own subdirectory makes it a
-# sibling of server-owned uploads under OpenCode's /tmp/opencode root, so the
-# server's handoff sync only traverses handoff files. The uploads bind source
-# resolves in the server root, while its destination is inside the sandbox.
+# /tmp/opencode is private scratch in the sandbox tmpfs. TMPDIR points to the
+# synced /tmp/opencode/handoff so standard temporary files and other writes
+# there are handed off to the server. Handoff stays a sibling of server-owned
+# uploads under OpenCode's /tmp/opencode root, so handoff sync only traverses
+# handoff files. Bind raw handoff writable there and server uploads read-only
+# at /tmp/opencode/uploads; the uploads source resolves in the server root, its
+# destination in the sandbox.
 # The sandbox home is empty, so bind in the owner's git identity file for agent commits; --ro-bind-try allows a missing file.
 # The owner's identity is the commit author, and OpenCode stays the committer.
 exec bwrap \
@@ -49,6 +50,7 @@ exec bwrap \
   --setenv PATH /usr/local/lib/opencode/sandbox-bin:/usr/local/bin:/usr/bin:/bin:/sbin:/usr/sbin \
   --setenv HOME /home/opencode \
   --setenv USER opencode \
+  --setenv TMPDIR /tmp/opencode/handoff \
   --setenv GIT_COMMITTER_NAME OpenCode \
   --setenv GIT_COMMITTER_EMAIL opencode@localhost \
   --setenv TERM "${TERM:-xterm}" \
