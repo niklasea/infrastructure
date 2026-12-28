@@ -1,19 +1,24 @@
 #!/usr/bin/env python3
-"""One-way copy of the sandbox handoff directory into /tmp/opencode.
+"""One-way copy of the sandbox handoff directory into /tmp/opencode/handoff.
 
 Only regular files and directories are copied. Symlinks and special files are
 skipped, and every lookup is relative to an opened directory with O_NOFOLLOW so
 a symlink created by the sandbox cannot redirect a copy out of the handoff tree.
+Destination entries absent from the source are pruned after a short grace period.
 """
 import os
 import stat
 import time
 
 SOURCE = "/home/opencode/handoff"
-DESTINATION = "/tmp/opencode"
+DESTINATION = "/tmp/opencode/handoff"
 INTERVAL = 0.2
+PRUNE_GRACE = 2.0
 
 _DIR_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+
+# prefix tuple -> {destination name: first monotonic time absent from source}
+_pending_prune = {}
 
 
 def open_subdir(parent_fd, name, create):
@@ -97,11 +102,86 @@ def copy_file(source_fd, dest_fd, name, counter):
                 pass
 
 
-def sync_dir(source_fd, dest_fd, counter):
+def remove_entry(dest_fd, name):
+    try:
+        entry_stat = os.stat(name, dir_fd=dest_fd, follow_symlinks=False)
+    except FileNotFoundError:
+        return True
+    except OSError:
+        return False
+    if stat.S_ISDIR(entry_stat.st_mode):
+        sub_fd = open_subdir(dest_fd, name, create=False)
+        if sub_fd is None:
+            return False
+        try:
+            try:
+                child_names = os.listdir(sub_fd)
+            except OSError:
+                return False
+            for child in child_names:
+                if not remove_entry(sub_fd, child):
+                    return False
+        finally:
+            os.close(sub_fd)
+        try:
+            os.rmdir(name, dir_fd=dest_fd)
+        except OSError:
+            return False
+        return True
+    try:
+        os.unlink(name, dir_fd=dest_fd)
+    except OSError:
+        return False
+    return True
+
+
+def forget_subtree(prefix):
+    for key in [key for key in _pending_prune if key[: len(prefix)] == prefix]:
+        del _pending_prune[key]
+
+
+def prune_absent(dest_fd, source_names, prefix):
+    try:
+        dest_names = os.listdir(dest_fd)
+    except OSError:
+        return
+    dest_set = set(dest_names)
+    pending = _pending_prune.get(prefix)
+    if pending is not None:
+        for name in list(pending):
+            if name not in dest_set:
+                del pending[name]
+    now = time.monotonic()
+    for name in dest_names:
+        if name in source_names:
+            continue
+        if pending is None:
+            pending = {}
+            _pending_prune[prefix] = pending
+        first_seen = pending.get(name)
+        if first_seen is None:
+            pending[name] = now
+            continue
+        if now - first_seen < PRUNE_GRACE:
+            continue
+        if remove_entry(dest_fd, name):
+            pending.pop(name, None)
+            forget_subtree(prefix + (name,))
+    if pending is not None and not pending:
+        _pending_prune.pop(prefix, None)
+
+
+def sync_dir(source_fd, dest_fd, counter, prefix=()):
     try:
         names = os.listdir(source_fd)
     except OSError:
         return
+    source_names = set(names)
+    pending = _pending_prune.get(prefix)
+    if pending is not None:
+        for name in list(pending):
+            if name in source_names:
+                del pending[name]
     for name in names:
         try:
             source_stat = os.stat(name, dir_fd=source_fd, follow_symlinks=False)
@@ -116,13 +196,14 @@ def sync_dir(source_fd, dest_fd, counter):
                 if sub_dest is None:
                     continue
                 try:
-                    sync_dir(sub_source, sub_dest, counter)
+                    sync_dir(sub_source, sub_dest, counter, prefix + (name,))
                 finally:
                     os.close(sub_dest)
             finally:
                 os.close(sub_source)
         elif stat.S_ISREG(source_stat.st_mode):
             copy_file(source_fd, dest_fd, name, counter)
+    prune_absent(dest_fd, source_names, prefix)
 
 
 def sync_once():
@@ -131,14 +212,26 @@ def sync_once():
     except OSError:
         return
     try:
-        dest_fd = os.open(DESTINATION, _DIR_FLAGS)
+        dest_parent_fd = os.open(os.path.dirname(DESTINATION), _DIR_FLAGS)
     except OSError:
         os.close(source_fd)
         return
     try:
-        sync_dir(source_fd, dest_fd, [0])
+        # Server file tools can delete the export subdirectories; recreate them
+        # so handoff sync and sandbox uploads recover without a container
+        # restart or deploy.
+        dest_fd = open_subdir(dest_parent_fd, "handoff", create=True)
+        uploads_fd = open_subdir(dest_parent_fd, "uploads", create=True)
+        try:
+            if dest_fd is not None:
+                sync_dir(source_fd, dest_fd, [0])
+        finally:
+            if dest_fd is not None:
+                os.close(dest_fd)
+            if uploads_fd is not None:
+                os.close(uploads_fd)
     finally:
-        os.close(dest_fd)
+        os.close(dest_parent_fd)
         os.close(source_fd)
 
 
