@@ -54,6 +54,7 @@
     - ansible.builtin.import_role:
         name: netbird_peer
       vars:
+        netbird_peer_disable_ipv6_discovery: true
         netbird_peer_setup_key: !vault |
           $ANSIBLE_VAULT;1.1;AES256
           65626533313661393030343430303434376261373761323764323337623937356332396130653234

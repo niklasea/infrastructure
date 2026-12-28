@@ -1,6 +1,8 @@
 ---
 netbird_peer_version: "0.83.2"
 netbird_peer_disable_dns: false
+# Advertise only IPv4 connection candidates when enabled.
+netbird_peer_disable_ipv6_discovery: false
 netbird_peer_dns_resolver_address: ""
 netbird_peer_dns_fallback_servers: []
 netbird_peer_extra_dns_labels: []

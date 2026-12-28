@@ -51,19 +51,10 @@
            current.get('CustomDNSAddress', '') != netbird_peer_dns_resolver_address or
            current.get('DisableDNS', false) != (netbird_peer_disable_dns | bool) or
            (current.get('DNSLabels') or []) != (netbird_peer_extra_dns_labels | list) or
+           current.get('DisableIPv6Discovery', false) != (netbird_peer_disable_ipv6_discovery | bool) or
            _netbird_peer_resolved_fallback_changed | bool
          ) }}
   no_log: true
-
-- name: Disconnect NetBird before applying changed DNS settings
-  become: true
-  when: _netbird_peer_reconnect | bool
-  ansible.builtin.command:
-    cmd: netbird down
-  register: _netbird_peer_down
-  # The daemon may already be idle; a failed down is harmless.
-  failed_when: false
-  changed_when: _netbird_peer_down.rc == 0
 
 - name: Restart systemd-resolved after fallback configuration changes
   become: true
@@ -71,6 +62,35 @@
   ansible.builtin.systemd_service:
     name: systemd-resolved
     state: restarted
+
+- name: Disconnect NetBird before applying changed DNS settings
+  become: true
+  when: _netbird_peer_reconnect | bool
+  ansible.builtin.command:
+    cmd: netbird down
+  register: _netbird_peer_down
+  # Only an already-idle daemon error is harmless.
+  failed_when: >-
+    _netbird_peer_down.rc != 0 and
+    'service is not up' not in (_netbird_peer_down.stderr ~ _netbird_peer_down.stdout)
+  changed_when: _netbird_peer_down.rc == 0
+
+- name: Set the NetBird profile IPv6 discovery option
+  become: true
+  when: >-
+    _netbird_peer_profile.stat.exists and
+    (_netbird_peer_profile_content.content | b64decode | from_json).get('DisableIPv6Discovery', false)
+    != (netbird_peer_disable_ipv6_discovery | bool)
+  ansible.builtin.copy:
+    dest: /var/lib/netbird/default.json
+    content: >-
+      {{ (_netbird_peer_profile_content.content | b64decode | from_json)
+         | combine({'DisableIPv6Discovery': (netbird_peer_disable_ipv6_discovery | bool)})
+         | to_nice_json }}
+    owner: "{{ _netbird_peer_profile.stat.pw_name }}"
+    group: "{{ _netbird_peer_profile.stat.gr_name }}"
+    mode: "{{ _netbird_peer_profile.stat.mode }}"
+  no_log: true
 
 - name: Start Netbird
   become: true
