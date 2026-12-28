@@ -82,6 +82,13 @@
          ) }}
   no_log: true
 
+- name: Restart systemd-resolved after fallback configuration changes
+  become: true
+  when: _netbird_peer_resolved_fallback_changed | bool
+  ansible.builtin.systemd_service:
+    name: systemd-resolved
+    state: restarted
+
 - name: Disconnect NetBird before applying changed settings
   become: true
   when: _netbird_peer_reconnect | bool
@@ -120,13 +127,6 @@
     mode: "{{ _netbird_peer_profile.stat.mode if _netbird_peer_profile.stat.exists else '0600' }}"
   register: _netbird_peer_profile_update
   no_log: true
-
-- name: Restart systemd-resolved after fallback configuration changes
-  become: true
-  when: _netbird_peer_resolved_fallback_changed | bool
-  ansible.builtin.systemd_service:
-    name: systemd-resolved
-    state: restarted
 
 - name: Start Netbird
   become: true
