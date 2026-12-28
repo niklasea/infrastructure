@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """One-way copy of the sandbox handoff directory into /tmp/opencode.
 
-Only regular files and directories are copied. Symlinks and special files are
-skipped, and every lookup is relative to an opened directory with O_NOFOLLOW so
-a symlink created by the sandbox cannot redirect a copy out of the handoff tree.
+Only regular files and directories are copied, excluding the top-level
+server-owned uploads directory. Symlinks and special files are skipped, and
+every lookup is relative to an opened directory with O_NOFOLLOW so a symlink
+created by the sandbox cannot redirect a copy out of the handoff tree.
 """
 import os
 import stat
@@ -97,12 +98,16 @@ def copy_file(source_fd, dest_fd, name, counter):
                 pass
 
 
-def sync_dir(source_fd, dest_fd, counter):
+def sync_dir(source_fd, dest_fd, counter, top_level=False):
     try:
         names = os.listdir(source_fd)
     except OSError:
         return
     for name in names:
+        # The server owns uploads; syncing the handoff mountpoint placeholder
+        # could mirror handoff files into uploads or resurrect deleted uploads.
+        if top_level and name == "uploads":
+            continue
         try:
             source_stat = os.stat(name, dir_fd=source_fd, follow_symlinks=False)
         except OSError:
@@ -136,7 +141,7 @@ def sync_once():
         os.close(source_fd)
         return
     try:
-        sync_dir(source_fd, dest_fd, [0])
+        sync_dir(source_fd, dest_fd, [0], top_level=True)
     finally:
         os.close(dest_fd)
         os.close(source_fd)

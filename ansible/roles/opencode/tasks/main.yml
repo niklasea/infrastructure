@@ -110,6 +110,10 @@
       mode: '700'
       owner: "{{ docker_remap_user }}"
       group: "{{ docker_remap_user }}"
+    - path: "{{ opencode_handoff_server_dir }}/uploads"
+      mode: '700'
+      owner: "{{ docker_remap_user }}"
+      group: "{{ docker_remap_user }}"
     - path: "{{ opencode_home_dir }}/.config/opencode"
       mode: '700'
       owner: "{{ docker_remap_user }}"
