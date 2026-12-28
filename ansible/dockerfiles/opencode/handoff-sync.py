@@ -131,14 +131,22 @@ def sync_once():
     except OSError:
         return
     try:
-        dest_fd = os.open(DESTINATION, _DIR_FLAGS)
+        dest_parent_fd = os.open(os.path.dirname(DESTINATION), _DIR_FLAGS)
     except OSError:
         os.close(source_fd)
         return
     try:
-        sync_dir(source_fd, dest_fd, [0])
+        # Server file tools can delete the export subdirectory; recreate it so
+        # handoff sync recovers without a container restart or deploy.
+        dest_fd = open_subdir(dest_parent_fd, "handoff", create=True)
+        if dest_fd is None:
+            return
+        try:
+            sync_dir(source_fd, dest_fd, [0])
+        finally:
+            os.close(dest_fd)
     finally:
-        os.close(dest_fd)
+        os.close(dest_parent_fd)
         os.close(source_fd)
 
 
