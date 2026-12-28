@@ -102,11 +102,11 @@
       mode: '700'
       owner: "{{ docker_remap_user }}"
       group: "{{ docker_remap_user }}"
-    - path: "{{ opencode_handoff_dir }}/uploads"
+    - path: "{{ opencode_handoff_server_dir }}"
       mode: '700'
       owner: "{{ docker_remap_user }}"
       group: "{{ docker_remap_user }}"
-    - path: "{{ opencode_handoff_server_dir }}"
+    - path: "{{ opencode_handoff_server_dir }}/handoff"
       mode: '700'
       owner: "{{ docker_remap_user }}"
       group: "{{ docker_remap_user }}"

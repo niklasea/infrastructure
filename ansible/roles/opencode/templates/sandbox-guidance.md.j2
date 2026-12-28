@@ -3,7 +3,7 @@
 Commands run by the shell tool execute in a sandbox, not on the host or in the server's filesystem view:
 
 - The environment is cleared: no API keys, tokens, or `GH_TOKEN` exist in the sandbox, and `/etc/opencode` (the OpenCode config) is hidden. Do not look for credentials there or anywhere in the sandbox.
-- `/tmp` is private and discarded when the command exits; the server cannot see it. To pass files to the server (for example review artifacts), write regular files under `/tmp/opencode` in the sandbox; that directory is synced to the server, regular files only and no symlinks. User uploads are readable read-only under `/tmp/opencode/uploads`.
+- `/tmp` is private and discarded when the command exits; the server cannot see it. `/tmp/opencode` is private scratch inside the sandbox; to hand files off to the server (for example review artifacts), write regular files under `/tmp/opencode/handoff`, which is synced to the server (regular files only, no symlinks). User uploads are readable read-only under `/tmp/opencode/uploads`.
 - `/workspace` is writable from both the file tools and the shell, and the shell runs inside it, preserving the session's subdirectory. The file tools use a no-symlink view while the shell follows symlinks, so behavior differs by tool.
 - Home is empty except your git identity and the skills mount; system directories are read-only.
 
