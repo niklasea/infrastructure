@@ -11,6 +11,12 @@ esac
 # The server file tools see a separately synced export of regular files only.
 # Without the mount the sandbox keeps its private /tmp, so files written there
 # are not visible to the server and nothing is exposed.
+# Server uploads live under the server export at /tmp/opencode/uploads, not the
+# raw handoff bind. Mask the raw handoff uploads placeholder with a private
+# tmpfs first, then bind the server upload directory read-only over it; bwrap
+# resolves the bind source in the server root and destination in the sandbox.
+# If the server directory is missing, the placeholder stays masked and sandbox
+# writes never reach handoff files synced to the server.
 # The sandbox home is empty, so bind in the owner's git identity file for agent commits; --ro-bind-try allows a missing file.
 # The owner's identity is the commit author, and OpenCode stays the committer.
 exec bwrap \
@@ -35,6 +41,8 @@ exec bwrap \
   --proc /proc \
   --tmpfs /tmp \
   --bind-try /home/opencode/handoff /tmp/opencode \
+  --tmpfs /tmp/opencode/uploads \
+  --ro-bind-try /tmp/opencode/uploads /tmp/opencode/uploads \
   --tmpfs /home/opencode \
   --ro-bind-try /home/opencode/.gitconfig /home/opencode/.gitconfig \
   --dir /home/opencode/.config \
