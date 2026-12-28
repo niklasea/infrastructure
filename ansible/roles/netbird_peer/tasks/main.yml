@@ -39,23 +39,76 @@
 - name: Configure NetBird DNS files
   ansible.builtin.include_tasks: dns.yml
 
-# netbird up ignores flags while already connected, so changed DNS settings need
+# netbird up ignores flags while already connected, so changed settings need
 # a disconnect to release the old resolver listener. Restarting
 # systemd-resolved also drops NetBird's runtime per-link DNS settings.
+- name: Converge the NetBird profile IPv6 discovery option
+  ansible.builtin.set_fact:
+    _netbird_peer_profile_apply: >-
+      {%- if not _netbird_peer_profile.stat.exists -%}
+      true
+      {%- else -%}
+      {%- set current = _netbird_peer_profile_content.content | b64decode | from_json -%}
+      {%- set desired = netbird_peer_disable_ipv6_discovery | bool -%}
+      {{ ('DisableIPv6Discovery' in current and current['DisableIPv6Discovery'] is not sameas desired) or
+         ('DisableIPv6Discovery' not in current and desired) }}
+      {%- endif -%}
+  no_log: true
+
+- name: Ensure the NetBird state directory exists
+  become: true
+  when: not _netbird_peer_profile.stat.exists
+  ansible.builtin.file:
+    path: /var/lib/netbird
+    state: directory
+    owner: root
+    group: root
+    mode: '0750'
+
+- name: Write the NetBird profile IPv6 discovery option
+  become: true
+  when: _netbird_peer_profile_apply | bool
+  ansible.builtin.copy:
+    dest: /var/lib/netbird/default.json
+    content: >-
+      {%- set desired = netbird_peer_disable_ipv6_discovery | bool -%}
+      {%- if _netbird_peer_profile.stat.exists -%}
+      {{ (_netbird_peer_profile_content.content | b64decode | from_json)
+         | combine({'DisableIPv6Discovery': desired}) | to_nice_json }}
+      {%- else -%}
+      {{ {
+           'ManagementURL': {'Scheme': 'https', 'Host': netbird_peer_domain ~ ':443'},
+           'WgIface': 'wt0',
+           'WgPort': 51820,
+           'PrivateKey': '',
+           'ServerSSHAllowed': false,
+           'DisableIPv6Discovery': desired
+         } | to_nice_json }}
+      {%- endif -%}
+    owner: "{{ _netbird_peer_profile.stat.pw_name if _netbird_peer_profile.stat.exists else 'root' }}"
+    group: "{{ _netbird_peer_profile.stat.gr_name if _netbird_peer_profile.stat.exists else 'root' }}"
+    mode: "{{ _netbird_peer_profile.stat.mode if _netbird_peer_profile.stat.exists else '0600' }}"
+  register: _netbird_peer_profile_update
+  no_log: true
+
 - name: Decide whether an existing NetBird peer needs a reconnect
   ansible.builtin.set_fact:
     _netbird_peer_reconnect: >-
       {%- set current = (_netbird_peer_profile_content.content | b64decode | from_json)
          if _netbird_peer_profile.stat.exists else {} -%}
-      {{ _netbird_peer_profile.stat.exists and (
-           current.get('CustomDNSAddress', '') != netbird_peer_dns_resolver_address or
-           current.get('DisableDNS', false) != (netbird_peer_disable_dns | bool) or
-           (current.get('DNSLabels') or []) != (netbird_peer_extra_dns_labels | list) or
-           _netbird_peer_resolved_fallback_changed | bool
+      {{ not _netbird_peer_profile.stat.exists or (
+           _netbird_peer_profile.stat.exists and (
+             current.get('CustomDNSAddress', '') != netbird_peer_dns_resolver_address or
+             current.get('DisableDNS', false) != (netbird_peer_disable_dns | bool) or
+             (current.get('DNSLabels') or []) != (netbird_peer_extra_dns_labels | list) or
+             current.get('DisableIPv6Discovery', false) != (netbird_peer_disable_ipv6_discovery | bool) or
+             _netbird_peer_profile_apply | bool or
+             _netbird_peer_resolved_fallback_changed | bool
+           )
          ) }}
   no_log: true
 
-- name: Disconnect NetBird before applying changed DNS settings
+- name: Disconnect NetBird before applying changed settings
   become: true
   when: _netbird_peer_reconnect | bool
   ansible.builtin.command:
