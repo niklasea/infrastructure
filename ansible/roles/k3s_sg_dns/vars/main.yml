@@ -1,0 +1,15 @@
+---
+k3s_sg_dns_manifests:
+  - src: 00-namespace.yaml.j2
+    file: 00-namespace.yaml
+    mode: '0644'
+  - src: 10-configmap-blocky.yaml.j2
+    file: 10-configmap-blocky.yaml
+    mode: '0644'
+  - src: 20-secret-wireguard.yaml.j2
+    file: 20-secret-wireguard.yaml
+    mode: '0600'
+    no_log: true
+  - src: 30-deployment-sg-dns.yaml.j2
+    file: 30-deployment-sg-dns.yaml
+    mode: '0644'

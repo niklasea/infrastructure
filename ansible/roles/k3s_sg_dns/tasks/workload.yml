@@ -1,0 +1,178 @@
+---
+- name: Load DNS server defaults
+  ansible.builtin.include_vars:
+    file: "{{ role_path }}/../dns_server/defaults/main.yml"
+    name: k3s_sg_dns_defaults
+
+- name: Read SG NetBird IPv4 address for SG DNS workload
+  become: true
+  ansible.builtin.command:
+    argv:
+      - ip
+      - -4
+      - -j
+      - addr
+      - show
+      - dev
+      - wt0
+  delegate_to: "{{ k3s_sg_dns_sg_host }}"
+  register: k3s_sg_dns_wt0_addr
+  changed_when: false
+  retries: 12
+  delay: 5
+  until: >-
+    k3s_sg_dns_wt0_addr.rc == 0 and
+    ((k3s_sg_dns_wt0_addr.stdout | from_json)
+    | map(attribute='addr_info') | flatten
+    | selectattr('family', 'equalto', 'inet') | list | length) > 0 and
+    ((((k3s_sg_dns_wt0_addr.stdout | from_json)
+    | map(attribute='addr_info') | flatten
+    | selectattr('family', 'equalto', 'inet')
+    | map(attribute='local') | first)
+    is ansible.utils.in_network('100.64.0.0/10')))
+
+- name: Read SG public IPv4 address for SG DNS workload
+  become: true
+  ansible.builtin.command:
+    argv:
+      - ip
+      - -4
+      - -j
+      - route
+      - get
+      - 1.1.1.1
+  delegate_to: "{{ k3s_sg_dns_sg_host }}"
+  register: k3s_sg_dns_pub_route
+  changed_when: false
+  retries: 12
+  delay: 5
+  until: >-
+    k3s_sg_dns_pub_route.rc == 0 and
+    ((((k3s_sg_dns_pub_route.stdout | from_json) | first).prefsrc
+    | default('')) | length) > 0
+
+- name: Resolve SG DNS host settings
+  ansible.builtin.set_fact:
+    k3s_sg_dns_public_ipv4: >-
+      {{ ((k3s_sg_dns_pub_route.stdout | from_json) | first).prefsrc }}
+    k3s_sg_dns_netbird_ipv4: >-
+      {{ ((k3s_sg_dns_wt0_addr.stdout | from_json)
+      | map(attribute='addr_info') | flatten
+      | selectattr('family', 'equalto', 'inet')
+      | map(attribute='local') | first) }}
+    k3s_sg_dns_wireguard_interface_name: >-
+      {{ hostvars[k3s_sg_dns_sg_host]['wireguard_interface_name'] }}
+    k3s_sg_dns_wireguard_listenport: >-
+      {{ hostvars[k3s_sg_dns_sg_host]['wireguard_listenport'] }}
+
+- name: Resolve SG DNS WireGuard peer settings
+  ansible.builtin.set_fact:
+    k3s_sg_dns_wireguard_peers: >-
+      {{ hostvars[k3s_sg_dns_sg_host]['wireguard_peers'] }}
+  no_log: true
+
+- name: Render SG DNS Blocky configuration
+  ansible.builtin.set_fact:
+    k3s_sg_dns_blocky_config: >-
+      {{ lookup('ansible.builtin.template',
+        role_path ~ '/../dns_server/templates/blocky.yml.j2',
+        template_vars={
+          'dns_server_upstream_servers':
+            k3s_sg_dns_defaults.dns_server_upstream_servers,
+          'dns_server_conditional_forwarding': [],
+          'dns_server_client_lookup_address': ''
+        }) }}
+
+- name: Render SG DNS WireGuard configuration
+  ansible.builtin.set_fact:
+    k3s_sg_dns_wg_config: >-
+      {{ lookup('ansible.builtin.template',
+        role_path ~ '/templates/wg0.conf.j2') }}
+  no_log: true
+
+- name: Compute SG DNS configuration checksums
+  ansible.builtin.set_fact:
+    k3s_sg_dns_blocky_checksum: >-
+      {{ k3s_sg_dns_blocky_config | hash('sha256') }}
+    k3s_sg_dns_wg_checksum: >-
+      {{ k3s_sg_dns_wg_config | hash('sha256') }}
+  no_log: true
+
+- name: Create SG DNS manifest staging directory
+  become: true
+  ansible.builtin.file:
+    path: "{{ k3s_sg_dns_manifest_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0700'
+
+- name: Render SG DNS manifests
+  become: true
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "{{ k3s_sg_dns_manifest_dir }}/{{ item.file }}"
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop: "{{ k3s_sg_dns_manifests }}"
+  loop_control:
+    label: "{{ item.file }}"
+  no_log: "{{ item.no_log | default(false) }}"
+
+- name: Apply SG DNS manifests
+  become: true
+  ansible.builtin.command:
+    argv:
+      - k3s
+      - kubectl
+      - apply
+      - -f
+      - "{{ k3s_sg_dns_manifest_dir }}/{{ item.file }}"
+  loop: "{{ k3s_sg_dns_manifests }}"
+  loop_control:
+    label: "{{ item.file }}"
+  register: k3s_sg_dns_apply
+  changed_when: >-
+    ('created' in k3s_sg_dns_apply.stdout) or
+    ('configured' in k3s_sg_dns_apply.stdout)
+  no_log: "{{ item.no_log | default(false) }}"
+
+- name: Wait for SG DNS Deployment to exist
+  become: true
+  ansible.builtin.command:
+    argv:
+      - k3s
+      - kubectl
+      - -n
+      - dns-services
+      - get
+      - deployment
+      - sg-dns
+      - -o
+      - json
+  register: k3s_sg_dns_deploy
+  changed_when: false
+  retries: "{{ k3s_sg_dns_wait_retries }}"
+  delay: "{{ k3s_sg_dns_wait_delay }}"
+  until: >-
+    k3s_sg_dns_deploy.rc == 0 and
+    (((k3s_sg_dns_deploy.stdout | from_json).status.observedGeneration
+    | default(-1)) | int) >=
+    (((k3s_sg_dns_deploy.stdout | from_json).metadata.generation
+    | default(0)) | int)
+
+- name: Wait for SG DNS Deployment rollout
+  become: true
+  ansible.builtin.command:
+    argv:
+      - k3s
+      - kubectl
+      - -n
+      - dns-services
+      - rollout
+      - status
+      - deployment/sg-dns
+      - --timeout=300s
+  register: k3s_sg_dns_rollout
+  changed_when: false

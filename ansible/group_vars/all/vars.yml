@@ -95,6 +95,7 @@ infrastructure_hosts:
       - omada
       - speedtest
   # PUBLIC SUBNET
-  public-docker:
-    hardware_address: 'CE:CC:FD:16:0E:BC'
+  kubernetes-public:
+    # PLACEHOLDER: must match Proxmox VM hardware_address (NIC mac_address).
+    hardware_address: 'BC:24:11:00:00:01'
     ipv4_address: "{{ public_network_ipv4 | ansible.utils.ipaddr('2') | ansible.utils.ipaddr('address') }}"

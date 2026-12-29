@@ -1,0 +1,9 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: sg-blocky-config
+  namespace: dns-services
+data:
+  blocky.yml: |
+    {{ k3s_sg_dns_blocky_config | indent(4) }}

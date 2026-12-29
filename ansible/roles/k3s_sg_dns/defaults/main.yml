@@ -1,0 +1,10 @@
+---
+k3s_sg_dns_manifest_dir: /var/lib/k3s-ansible/manifests/sg-dns
+k3s_sg_dns_wait_retries: 18
+k3s_sg_dns_wait_delay: 10
+k3s_sg_dns_modules_load_dir: /etc/modules-load.d
+k3s_sg_dns_sg_host: "{{ groups['k3s_agent'][0] }}"
+k3s_sg_dns_wireguard_image: >-
+  ghcr.io/niklasea/wireguard:sha-086fd54@sha256:2eefd515208de10b700fded8641eed6fe65377e350124b183ccdcac2c7946dd0
+k3s_sg_dns_blocky_image: >-
+  spx01/blocky:v0.39.0@sha256:2cf3aef8dded3d5d834685641ed87858abdca5057d54e138a397a67897bfbdd2
