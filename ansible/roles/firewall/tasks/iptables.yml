@@ -15,6 +15,7 @@
     protocol: "{{ item.proto | default(omit) }}"
     limit: "{{ item.limit | default(omit) }}"
     comment: "{{ item.comment | default(omit) }}"
+    action: "{{ item.action | default(omit) }}"
   loop: "{{ firewall_rules_all }}"
 
 - name: Set IPv4 iptables default policies

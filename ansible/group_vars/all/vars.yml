@@ -49,7 +49,8 @@ caddy_cloudflare_api_token: "{{ vault_cloudflare.zone_key }}"
 netbird_peer_domain: "netbird.{{ home_domain }}"
 netbird_peer_setup_key: "{{ vault_netbird.peer_setup_key }}"
 vpn_network_ipv4:
-  network: '172.21.0.0/24'
+  network: '172.21.0.0/26'
+  dns_tunnel_network: '172.21.0.64/26'
   local_address: "{{ infrastructure_hosts['internal-docker']['ipv4_address'] }}"
   peer_networks:
     - '192.168.50.0/24'

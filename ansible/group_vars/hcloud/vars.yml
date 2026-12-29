@@ -9,5 +9,8 @@ netbird_peer_dns_fallback_servers:
   - 1.0.0.1
 dns_server_conditional_forwarding: []
 
+dns_server_allowed_sources:
+  - '100.64.0.0/10'
+
 # Overlay clients are unknown to the home gateway; skip client-name lookup.
 dns_server_client_lookup_address: ""
