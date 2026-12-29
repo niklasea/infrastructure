@@ -244,9 +244,9 @@
             }
           }
         },
-        "mistral-5-nano": {
-          "modelID": "mistral/mistral-5-nano",
-          "name": "Mistral 5 Nano (Command Code)",
+        "kimi-k3.2-flash": {
+          "modelID": "moonshotai/Kimi-K3.2-Flash",
+          "name": "Kimi K3.2 Flash (Command Code)",
 {% if opencode_zdr | bool %}
           "headers": {
             "x-cmd-zdr": "1"
@@ -266,14 +266,14 @@
           },
           "limit": {
             "context": 1048576,
-            "output": 262144
+            "output": 1048576
           },
           "cost": {
-            "input": 0.105,
-            "output": 0.3,
+            "input": 0.3,
+            "output": 1.2,
             "cache": {
-              "read": 0.0125,
-              "write": 0
+              "read": 0.006,
+              "write": 0.3
             }
           }
         },
@@ -325,9 +325,9 @@
       },
 {% endif %}
       "models": {
-        "claude-sonnet-5-5": {
-          "modelID": "claude-sonnet-5-5",
-          "name": "Claude Sonnet 5.5 (Command Code)",
+        "claude-sonnet-5-6": {
+          "modelID": "claude-sonnet-5-6",
+          "name": "Claude Sonnet 5.6 (Command Code)",
           "settings": {
             "reasoningEffort": "high"
           },
