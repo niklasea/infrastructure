@@ -63,8 +63,6 @@ opencode_api_keys: {}
 
 opencode_shell: /usr/local/bin/opencode-shell
 
-# Command Code is the metered provider for normal work; OpenCode Go is its ZDR
-# fallback equivalent. The prepaid DeepSeek API is the last-resort fallback.
 # The root `model` cannot retain a #variant, so primary agents carry their
 # effort in the model reference and the TUI displays that variant.
 opencode_orchestrator_model: command-code/deepseek-v4.1-flash
@@ -75,10 +73,9 @@ opencode_explore_effort: low
 # The review finds defects, so it runs on a different model family than the implementer that wrote the code.
 opencode_review_lane_model: command-code/muse-ember-1.1
 opencode_review_lane_effort: high
-# Fallbacks are ordered by model, with Command Code before its ZDR OpenCode Go
-# equivalent and the direct DeepSeek API last. A manually selected model still
-# falls back through the workhorses in order; the local fallback plugin adds
-# free OpenCode models instead of listing them here.
+# Each list is a complete preference order so a manually selected model still
+# falls back through it; the local fallback plugin appends free OpenCode models
+# instead of listing them here.
 opencode_orchestrator_fallback_models:
   - command-code/kimi-k3.2-flash#max
   - opencode-go/kimi-k3.2-flash#max
