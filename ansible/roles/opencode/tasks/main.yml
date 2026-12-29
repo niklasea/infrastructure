@@ -124,6 +124,8 @@
       mode: '755'
     - path: "{{ opencode_managed_config_dir }}/plugins/runtime-fallback"
       mode: '755'
+    - path: "{{ opencode_managed_config_dir }}/plugins/idle-compaction"
+      mode: '755'
     - path: "{{ opencode_skills_source_dir }}"
       mode: '755'
     - path: "{{ opencode_rea_home_dir }}"
@@ -195,6 +197,9 @@
       mode: '644'
     - src: runtime-fallback.ts.j2
       dest: "{{ opencode_managed_config_dir }}/plugins/runtime-fallback/index.ts"
+      mode: '644'
+    - src: idle-compaction.ts.j2
+      dest: "{{ opencode_managed_config_dir }}/plugins/idle-compaction/index.ts"
       mode: '644'
     - src: sandbox-guidance.md.j2
       dest: "{{ opencode_managed_config_dir }}/sandbox-guidance.md"

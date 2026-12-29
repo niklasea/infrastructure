@@ -110,6 +110,10 @@ opencode_tool_output_max_bytes: 32768
 opencode_compaction_background: false
 opencode_compaction_keep_tokens: 10000
 opencode_compaction_buffer: "15%"
+# Compact top-level sessions after they have been idle for this long when
+# their active context is at least the token threshold.
+opencode_compaction_idle_minutes: 54
+opencode_compaction_idle_min_tokens: 500000
 
 opencode_disable_claude_code: true
 

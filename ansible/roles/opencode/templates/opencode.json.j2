@@ -398,6 +398,13 @@
         }
       }
     },
+    {
+      "package": "/etc/opencode/plugins/idle-compaction",
+      "options": {
+        "idle_minutes": {{ opencode_compaction_idle_minutes }},
+        "min_tokens": {{ opencode_compaction_idle_min_tokens }}
+      }
+    },
     "/etc/opencode/plugins/orchestrator-prompt",
     "-opencode.tool.cross-session"
   ],
@@ -1044,6 +1051,11 @@
     {
       "action": "plugin.use",
       "resource": "/etc/opencode/plugins/runtime-fallback",
+      "effect": "allow"
+    },
+    {
+      "action": "plugin.use",
+      "resource": "/etc/opencode/plugins/idle-compaction",
       "effect": "allow"
     },
     {
