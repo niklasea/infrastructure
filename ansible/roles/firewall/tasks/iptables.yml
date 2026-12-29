@@ -17,6 +17,26 @@
     comment: "{{ item.comment | default(omit) }}"
     action: "{{ item.action | default(omit) }}"
   loop: "{{ firewall_rules_all }}"
+  when: >-
+    firewall_docker_user_ipv4_present | bool or
+    not (item.chain | default('INPUT')).startswith('DOCKER')
+
+- name: Warn about skipped DOCKER-USER rules
+  ansible.builtin.debug:
+    msg: >-
+      Skipping {{ _skipped_docker_rules | length }} configured DOCKER-USER
+      firewall rule(s) because the DOCKER-USER chain is absent on this host
+      (Docker not installed or daemon not running); start Docker before
+      applying the firewall role if these rules must be active in this run.
+  vars:
+    _skipped_docker_rules: >-
+      {{ (firewall_rules_all | default([]))
+      | selectattr('chain', 'defined')
+      | selectattr('chain', 'equalto', 'DOCKER-USER')
+      | list }}
+  when:
+    - not (firewall_docker_user_ipv4_present | bool)
+    - _skipped_docker_rules | length > 0
 
 - name: Set IPv4 iptables default policies
   become: true
@@ -29,30 +49,91 @@
 
 - tags: firewall_reset_all
   block:
-    # Docker owns the raw, mangle and nat tables and the DOCKER* chains in the
-    # filter table. Persisting them resurrects stale per-container rules after
-    # bridges are recreated (e.g. Docker 28's raw-table drop rules), which
-    # silently breaks container-to-container traffic. Keep only user rules.
-    # DOCKER-USER is the sanctioned extension point and Docker never writes to
-    # it, so it is retained together with the FORWARD jump into it.
+    # Docker, Kubernetes, Flannel and NetBird install their own filter chains
+    # and jump rules at runtime. Persisting them resurrects stale runtime
+    # state after bridges and tunnels are recreated, and dangling jumps make
+    # iptables-restore fail at boot. Keep only user rules; DOCKER-USER is
+    # Docker's sanctioned extension point and is retained only when Docker is
+    # installed.
     - name: (Debian) Get user-managed IPv4 iptables rules
       become: true
-      ansible.builtin.shell:
-        cmd: |
-          set -o pipefail
-          iptables-save -t filter | awk '
-            /^#/                            { next }
-            /^:DOCKER-USER /                { sub(/\[[0-9]+:[0-9]+\]$/, "[0:0]"); print; next }
-            /^:DOCKER/                      { next }
-            /^-A DOCKER-USER /              { print; next }
-            /-j DOCKER-USER([[:space:]]|$)/ { print; next }
-            /-j DOCKER/                     { next }
-            /^-A DOCKER/                    { next }
-            /^:/                            { sub(/\[[0-9]+:[0-9]+\]$/, "[0:0]") }
-            { print }
-          '
-        executable: /bin/bash
+      ansible.builtin.command:
+        argv:
+          - iptables-save
+          - -t
+          - filter
       register: firewall_iptables_save
+      changed_when: false
+      check_mode: false
+
+    - name: (Debian) Filter IPv4 iptables rules for persistence
+      become: true
+      ansible.builtin.command:
+        argv:
+          - awk
+          - -v
+          - >-
+            keep_docker_user={{ firewall_docker_user_ipv4_present | bool
+            | ternary('1', '0') }}
+          - |
+            function excluded(name) {
+              if (name == "DOCKER-USER") return keep_docker_user != 1
+              return name ~ /^(DOCKER|KUBE|K3S|FLANNEL|CNI|NETBIRD)/ ||
+                name ~ /^NETAVARK/
+            }
+            function tokenize(line, toks,    n, i, c, cur, inq, esc) {
+              n = 0; cur = ""; inq = 0; esc = 0
+              for (i = 1; i <= length(line); i++) {
+                c = substr(line, i, 1)
+                if (esc) { cur = cur c; esc = 0; continue }
+                if (c == "\\" && inq) { cur = cur c; esc = 1; continue }
+                if (c == "\"") { inq = !inq; continue }
+                if (c == " " && !inq) {
+                  if (cur != "") { toks[++n] = cur; cur = "" }
+                  continue
+                }
+                cur = cur c
+              }
+              if (cur != "") toks[++n] = cur
+              return n
+            }
+            function rule_excluded(line,    n, toks, i) {
+              n = tokenize(line, toks)
+              if (n >= 2 && toks[1] == "-A" && excluded(toks[2])) return 1
+              for (i = 1; i <= n; i++) {
+                if (toks[i] == "--comment") { i++; continue }
+                if (toks[i] == "-i" || toks[i] == "--in-interface" ||
+                    toks[i] == "-o" || toks[i] == "--out-interface") {
+                  if (i + 1 <= n && toks[i + 1] == "wt0") return 1
+                  i++
+                  continue
+                }
+                if (toks[i] == "-j" || toks[i] == "--jump" ||
+                    toks[i] == "-g" || toks[i] == "--goto") {
+                  if (i + 1 <= n && excluded(toks[i + 1])) return 1
+                  i++
+                  continue
+                }
+              }
+              return 0
+            }
+            BEGIN { keep_docker_user = keep_docker_user + 0 }
+            /^#/ { next }
+            /^:/ {
+              chain = substr($1, 2)
+              if (excluded(chain)) next
+              sub(/\[[0-9]+:[0-9]+\]$/, "[0:0]")
+              print
+              next
+            }
+            /^-A / {
+              if (rule_excluded($0)) next
+              print
+              next
+            }
+            { print }
+        stdin: "{{ firewall_iptables_save.stdout }}"
+      register: firewall_iptables_filtered
       changed_when: false
       check_mode: false
 
@@ -60,7 +141,8 @@
       become: true
       ansible.builtin.command:
         cmd: iptables-restore -w 5 --test
-        stdin: "{{ firewall_iptables_save.stdout }}"
+        stdin: "{{ firewall_iptables_filtered.stdout }}\n"
+        stdin_add_newline: false
       changed_when: false
       check_mode: false
 
@@ -74,7 +156,7 @@
     - name: (Debian) Save IPv4 iptables rules
       become: true
       ansible.builtin.copy:
-        content: "{{ firewall_iptables_save.stdout }}\n"
+        content: "{{ firewall_iptables_filtered.stdout }}\n"
         dest: /etc/iptables/rules.v4
         mode: '644'
       # The snapshot also captures rules other services add at runtime, so their
