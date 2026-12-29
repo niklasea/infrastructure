@@ -76,6 +76,11 @@ opencode_review_lane_effort: high
 # Each list is a complete preference order so a manually selected model still
 # falls back through it; the local fallback plugin appends free OpenCode models
 # instead of listing them here.
+# Providers billed per API call are excluded from same-model cross-provider
+# fallback and only reached through the configured fallback chain.
+opencode_pay_per_call_providers:
+  - deepseek
+  - opencode
 opencode_orchestrator_fallback_models:
   - command-code/kimi-k3.2-flash#max
   - opencode-go/kimi-k3.2-flash#max
