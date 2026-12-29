@@ -50,6 +50,9 @@
     - src: absence-rules.yml.j2
       dest: prometheus/rules/absence-rules.yml
       mode: '0644'
+    - src: backup-alerts.yml.j2
+      dest: prometheus/rules/backup-alerts.yml
+      mode: '0644'
     - src: grafana-environment.j2
       dest: grafana-env
       mode: '0600'

@@ -238,8 +238,42 @@ copying into place.
 
 ## Monitoring
 
-- Client jobs ping their optional Healthchecks URL on success and `/fail` on
-  error.
+Client jobs report their results through the shared helper installed alongside
+the job scripts at `/usr/local/lib/restic/jobs/backup-monitoring.sh`:
+
+- Each job writes node_exporter textfile metrics to
+  `/var/lib/alloy/textfile_collector/backup_<job>.prom`; Alloy scrapes them with
+  `job="node"` and adds the `host` and `instance` labels.
+- The metrics are `backup_last_run_timestamp_seconds`,
+  `backup_last_success_timestamp_seconds` (omitted until the first success),
+  `backup_last_run_exit_code`, `backup_last_run_status{status="success|failure"}`,
+  and `backup_last_run_duration_seconds`, all labelled with `backup="<job>"`.
+- The last successful timestamp is kept in
+  `/var/lib/restic-monitoring/<job>.last_success_ms`. A failed run preserves the
+  previous successful timestamp, and lock contention skips result reporting.
+- Each run also logs a single-line `backup_result/v1` JSON event to journald
+  with tag `backup-monitor`, containing the backup name, host, status, exit
+  code, start and finish timestamps, and duration. Inspect recent events with
+  `journalctl -t backup-monitor`.
+
+Alert rules are generated from the inventory for every configured client job on
+`internal-docker`, `public-docker`, `netbird`, `dns01`, and `dns02` (10 jobs):
+
+| Alert | Condition | Duration | Severity |
+| --- | --- | --- | --- |
+| `BackupFailed` | last run status is failure | 5m | critical |
+| `BackupRunMissing` | no run result for over 93600 seconds (26h) | 5m | critical |
+| `BackupOverdue` | no successful run for over 93600 seconds (26h) | 5m | warning |
+| `BackupMetricsMissing` | metric series absent for 5m | 26h | critical |
+
+`BackupFailed` includes the `backup-monitor` journald tag in its annotation and
+resolves after the next successful run. Alertmanager groups backup alerts by
+`host` and `backup`, inhibits `BackupOverdue` while `BackupFailed` or
+`BackupRunMissing` is active, and inhibits `BackupFailed` while
+`BackupRunMissing` is active.
+
+- Client jobs still ping their optional Healthchecks URL on success and `/fail`
+  on error.
 - `restic-monitor.service` checks that every repository has a snapshot newer
   than 26 hours and pings the `backup01` Healthchecks URL.
 - `restic-check.timer` and `restic-check-data.timer` surface repository
@@ -251,6 +285,7 @@ Useful commands:
 ```bash
 systemctl status rest-server
 journalctl -u rest-server -n 50 --no-pager
+journalctl -t backup-monitor -n 50 --no-pager
 systemctl list-timers 'restic*'
 journalctl -u restic-prune.service -u restic-check.service -u restic-monitor.service
 ```

@@ -7,6 +7,8 @@ export RESTIC_REPOSITORY={{ restic_client_repository | quote }}
 export RESTIC_PASSWORD_FILE={{ restic_client_password_file | quote }}
 export RESTIC_CACHE_DIR={{ restic_client_cache_dir | quote }}
 
+source {{ restic_client_monitoring_helper_path | quote }}
+
 HC_URL={{ (job.healthcheck_url | default(restic_client_healthcheck_url)) | quote }}
 
 fail() {
@@ -14,12 +16,14 @@ fail() {
   if [[ -n ${HC_URL} ]]; then
     curl -fsS -m 10 --retry 3 "${HC_URL%/}/fail" >/dev/null 2>&1 || true
   fi
+  backup_monitoring_finish "$rc" || true
   exit "${rc}"
 }
 trap fail ERR
 
 exec 9>{{ restic_client_staging_dir }}/.{{ job.name }}.lock
 flock -n 9 || exit 0
+backup_monitoring_begin {{ job.name | quote }} {{ inventory_hostname | quote }} || true
 
 {% if job.pre is defined %}
 {{ job.pre | trim }}
@@ -45,3 +49,5 @@ backup_args=(
 if [[ -n ${HC_URL} ]]; then
   curl -fsS -m 10 --retry 3 "${HC_URL}" >/dev/null
 fi
+
+backup_monitoring_finish 0 || true
