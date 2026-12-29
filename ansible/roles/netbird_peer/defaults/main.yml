@@ -1,5 +1,5 @@
 ---
-netbird_peer_version: "0.83.2"
+netbird_peer_version: "0.86.1"
 netbird_peer_disable_dns: false
 # Advertise only IPv4 connection candidates when enabled.
 netbird_peer_disable_ipv6_discovery: false
