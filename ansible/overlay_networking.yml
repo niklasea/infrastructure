@@ -19,7 +19,7 @@
         name: netbird_service
 
 - name: Join DK private VMs to overlay network
-  hosts: proxmox_all_qemu:&role_zone_private:!role_netbird:!role_infrastructure_bootstrap
+  hosts: proxmox_all_qemu:&role_zone_private:!role_netbird:!role_infrastructure_bootstrap:!role_backup
   tasks:
     - ansible.builtin.import_role:
         name: netbird_peer
@@ -34,7 +34,7 @@
           3361646664623931326463343936303566666236666638616339
 
 - name: Join DK public VMs to overlay network
-  hosts: proxmox_all_qemu:&role_zone_public:!role_netbird:!role_infrastructure_bootstrap
+  hosts: proxmox_all_qemu:&role_zone_public:!role_netbird:!role_infrastructure_bootstrap:!role_backup
   tasks:
     - ansible.builtin.import_role:
         name: netbird_peer
