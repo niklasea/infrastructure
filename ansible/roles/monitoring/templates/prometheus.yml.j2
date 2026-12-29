@@ -37,6 +37,13 @@ scrape_configs:
         labels:
           service: alertmanager
 
+  - job_name: loki
+    static_configs:
+      - targets:
+          - loki:3100
+        labels:
+          service: loki
+
   - job_name: pve
     metrics_path: /pve
     params:
