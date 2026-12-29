@@ -58,11 +58,6 @@ resource "hcloud_firewall" "wireguard-firewall" {
   }
 }
 
-moved {
-  from = hcloud_firewall.wireguard-sin-firewall
-  to   = hcloud_firewall.wireguard-firewall
-}
-
 locals {
   firewall_ids = {
     ssh-only  = hcloud_firewall.ssh-only-firewall.id
