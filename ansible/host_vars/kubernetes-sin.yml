@@ -6,14 +6,14 @@ wireguard_addresses:
 # NetBird's WireGuard listener conflicts with the role's default port.
 wireguard_listenport: 51819
 wireguard_server_keys:
-  private: "{{ vault_wireguard_sin_keys.private }}"
-  public: "{{ vault_wireguard_sin_keys.public }}"
+  private: "{{ vault_wireguard.singapore_server.private }}"
+  public: "{{ vault_wireguard.singapore_server.public }}"
 # The Singapore router's private key stays on the router; only its public key
 # is stored here.
 wireguard_peers:
   AsusSingaporeDns:
-    PublicKey: "{{ vault_wireguard_sin_router_public_key }}"
-    PresharedKey: "{{ vault_wireguard_preshared_key }}"
+    PublicKey: "H8sLfJ1bLIjXibk2uGuuozoXHW49jiDhtIPd389FVl0="
+    PresharedKey: "{{ vault_wireguard.preshared_key }}"
     AllowedIPs: "{{ vpn_network_ipv4['dns_tunnel_network'] | ansible.utils.ipaddr('2') | ansible.utils.ipaddr('address') }}/32"
 
 dns_server_allowed_sources:
