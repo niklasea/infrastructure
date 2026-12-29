@@ -1,0 +1,78 @@
+---
+# Generated from the Ansible inventory on every deploy. Do not edit by hand.
+# These rules mirror the Backup clients play host selection.
+{% set excluded_hosts = groups.get('hcloud', []) %}
+{% set named_client_hosts = ['internal-docker', 'public-docker', 'netbird'] %}
+{% set dns_client_hosts = groups.get('role_dns_server', []) %}
+{% set backup_pairs = [] %}
+{% for host in groups['all'] | default([]) | sort %}
+{% if host not in excluded_hosts and (host in named_client_hosts or host in dns_client_hosts) %}
+{% for job in hostvars[host]['restic_client_jobs'] | default([]) %}
+{% set _ = backup_pairs.append({'host': host, 'backup': job.name}) %}
+{% endfor %}
+{% endif %}
+{% endfor %}
+groups:
+  - name: backup-alerts
+{% if backup_pairs %}
+    rules:
+{% for item in backup_pairs %}
+      - alert: BackupFailed
+        expr: >-
+          backup_last_run_status{job="node",host={{ item.host | to_json }},
+          backup={{ item.backup | to_json }},status="failure"} == 1
+        for: {{ monitoring_backup_failure_for }}
+        labels:
+          severity: critical
+          host: {{ item.host | to_json }}
+          backup: {{ item.backup | to_json }}
+        annotations:
+          summary: {{ ("Backup " ~ item.backup ~ " failed on " ~ item.host) | to_json }}
+          description: {{ ("Backup " ~ item.backup ~ " on " ~ item.host ~ " exited with a non-zero status for " ~ monitoring_backup_failure_for ~ ". Check journald tag backup-monitor on " ~ item.host ~ " for the backup_result/v1 event; the alert resolves after the next successful run.") | to_json }}
+
+      - alert: BackupRunMissing
+        expr: >-
+          time() - backup_last_run_timestamp_seconds{job="node",
+          host={{ item.host | to_json }},
+          backup={{ item.backup | to_json }}} > {{ monitoring_backup_stale_seconds }}
+        for: {{ monitoring_backup_stale_for }}
+        labels:
+          severity: critical
+          host: {{ item.host | to_json }}
+          backup: {{ item.backup | to_json }}
+        annotations:
+          summary: {{ ("Backup run missing for " ~ item.backup ~ " on " ~ item.host) | to_json }}
+          description: {{ ("No backup_last_run_timestamp_seconds sample has updated for backup " ~ item.backup ~ " on " ~ item.host ~ " in over " ~ monitoring_backup_stale_seconds ~ " seconds.") | to_json }}
+
+      - alert: BackupOverdue
+        expr: >-
+          time() - backup_last_success_timestamp_seconds{job="node",
+          host={{ item.host | to_json }},
+          backup={{ item.backup | to_json }}} > {{ monitoring_backup_stale_seconds }}
+        for: {{ monitoring_backup_stale_for }}
+        labels:
+          severity: warning
+          host: {{ item.host | to_json }}
+          backup: {{ item.backup | to_json }}
+        annotations:
+          summary: {{ ("Backup overdue for " ~ item.backup ~ " on " ~ item.host) | to_json }}
+          description: {{ ("No successful backup has been recorded for backup " ~ item.backup ~ " on " ~ item.host ~ " in over " ~ monitoring_backup_stale_seconds ~ " seconds.") | to_json }}
+
+      - alert: BackupMetricsMissing
+        expr: >-
+          absent_over_time(backup_last_run_timestamp_seconds{job="node",
+          host={{ item.host | to_json }},
+          instance={{ item.host | to_json }},
+          backup={{ item.backup | to_json }}}[{{ monitoring_backup_absence_window }}]) == 1
+        for: {{ monitoring_backup_absence_for }}
+        labels:
+          severity: critical
+          host: {{ item.host | to_json }}
+          backup: {{ item.backup | to_json }}
+        annotations:
+          summary: {{ ("Backup metrics missing for " ~ item.backup ~ " on " ~ item.host) | to_json }}
+          description: {{ ("No backup_last_run_timestamp_seconds series has been reported for backup " ~ item.backup ~ " on " ~ item.host ~ " for " ~ monitoring_backup_absence_for ~ ".") | to_json }}
+{% endfor %}
+{% else %}
+    rules: []
+{% endif %}

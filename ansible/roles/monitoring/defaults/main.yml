@@ -24,6 +24,15 @@ monitoring_prometheus_out_of_order_time_window: 20m
 monitoring_absence_window: 3m
 monitoring_absence_for: 15m
 
+# Restic backup rules are rendered for every configured client job. A failed
+# run alerts after failure_for; stale runs use stale_seconds (26h); missing
+# metrics use the absence lookback window and sustained duration.
+monitoring_backup_failure_for: 5m
+monitoring_backup_stale_seconds: 93600
+monitoring_backup_stale_for: 5m
+monitoring_backup_absence_window: 5m
+monitoring_backup_absence_for: 26h
+
 monitoring_grafana_admin_user: admin
 monitoring_prometheus_cpus: "1.0"
 monitoring_prometheus_memory_limit: 1G
