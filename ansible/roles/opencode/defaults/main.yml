@@ -82,7 +82,7 @@ opencode_pay_per_call_providers:
   - deepseek
   - opencode
 opencode_orchestrator_fallback_models:
-  - command-code/kimi-k3.2-flash#max
+  - command-code/kimi-k3.2-flash#xhigh
   - opencode-go/kimi-k3.2-flash#max
   - command-code/mistral-5-flash#max
   - command-code/muse-ember-1.1#max
