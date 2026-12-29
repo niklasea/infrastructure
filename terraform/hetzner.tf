@@ -44,6 +44,33 @@ resource "hcloud_firewall" "netbird-stun-firewall" {
   }
 }
 
+# WireGuard uses a non-default port alongside NetBird's listener. Peers connect
+# from dynamic WAN addresses, so source addresses cannot be narrowed. The
+# tunnel is IPv4 only.
+resource "hcloud_firewall" "wireguard-firewall" {
+  name = "wireguard"
+  rule {
+    description = "Allow WireGuard"
+    direction   = "in"
+    protocol    = "udp"
+    port        = "51819"
+    source_ips  = ["0.0.0.0/0"]
+  }
+}
+
+locals {
+  firewall_ids = {
+    ssh-only  = hcloud_firewall.ssh-only-firewall.id
+    webserver = hcloud_firewall.webserver-firewall.id
+    netbird   = hcloud_firewall.netbird-stun-firewall.id
+    wireguard = hcloud_firewall.wireguard-firewall.id
+  }
+  default_firewall_ids = [
+    local.firewall_ids["ssh-only"],
+    local.firewall_ids["webserver"]
+  ]
+}
+
 # A single resource block provisions every server in the map
 resource "hcloud_server" "nodes" {
   for_each = var.hcloud_servers
@@ -54,11 +81,10 @@ resource "hcloud_server" "nodes" {
   location    = each.value.location
   labels      = each.value.labels
 
-  firewall_ids = [
-    hcloud_firewall.ssh-only-firewall.id,
-    hcloud_firewall.webserver-firewall.id,
-    hcloud_firewall.netbird-stun-firewall.id
-  ]
+  firewall_ids = concat(
+    local.default_firewall_ids,
+    [for name in each.value.extra_firewalls : local.firewall_ids[name]]
+  )
   user_data = templatefile("${path.module}/cloud-init.tftpl",
     {
       hostname       = each.key

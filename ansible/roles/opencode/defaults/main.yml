@@ -63,10 +63,8 @@ opencode_api_keys: {}
 
 opencode_shell: /usr/local/bin/opencode-shell
 
-# Command Code is the metered provider for normal work. The prepaid DeepSeek
-# API is the last-resort fallback. The root `model` cannot retain a #variant, so
-# primary agents carry their effort in the model reference and the TUI displays
-# that variant.
+# The root `model` cannot retain a #variant, so primary agents carry their
+# effort in the model reference and the TUI displays that variant.
 opencode_orchestrator_model: command-code/deepseek-v4.1-flash
 opencode_orchestrator_effort: max
 opencode_implementer_model: command-code/deepseek-v4.1-flash
@@ -75,21 +73,24 @@ opencode_explore_effort: low
 # The review finds defects, so it runs on a different model family than the implementer that wrote the code.
 opencode_review_lane_model: command-code/muse-ember-1.1
 opencode_review_lane_effort: high
-# Each fallback list is a complete preference order starting with the role's
-# default model, so a manually selected model still falls back to the
-# workhorses in order. Command Code models come before the direct DeepSeek
-# API, which stays last; the local fallback plugin adds equivalent OpenCode
-# free models instead of listing them here.
+# Each list is a complete preference order so a manually selected model still
+# falls back through it; the local fallback plugin appends free OpenCode models
+# instead of listing them here.
 opencode_orchestrator_fallback_models:
+  - command-code/kimi-k3.2-flash#max
+  - opencode-go/kimi-k3.2-flash#max
   - command-code/mistral-5-flash#max
   - command-code/muse-ember-1.1#max
   - command-code/deepseek-v4.1-flash#max
+  - opencode-go/deepseek-v4.1-flash#max
   - deepseek/deepseek-flash#max
 opencode_implementer_fallback_models:
-  - command-code/deepseek-v4.1-flash#high
   - command-code/muse-ember-1.1#high
   - command-code/mistral-5-flash#high
-  - command-code/mistral-5-nano#high
+  - command-code/kimi-k3.2-flash#high
+  - opencode-go/kimi-k3.2-flash#high
+  - command-code/deepseek-v4.1-flash#high
+  - opencode-go/deepseek-v4.1-flash#high
   - deepseek/deepseek-flash#high
 # Request zero data retention on all Command Code models.
 opencode_zdr: true
@@ -108,9 +109,12 @@ opencode_compaction_buffer: "15%"
 opencode_disable_claude_code: true
 
 # Sandbox-writable raw handoff input, mounted in the container at
-# /home/opencode/handoff and bound into the sandbox shell at /tmp/opencode.
+# /home/opencode/handoff and bound into the sandbox shell at
+# /tmp/opencode/handoff, which is also the sandbox TMPDIR.
 opencode_handoff_dir: "{{ opencode_data_dir }}/handoff"
-# Server-only export mounted at /tmp/opencode. A sync helper copies only
-# regular files and directories from the raw handoff, so a symlink created by
-# the sandbox cannot lead server file tools out of it to protected files.
+# Server-only export mounted at /tmp/opencode. It holds server-owned uploads in
+# uploads/ and the synced handoff in handoff/. A sync helper copies only regular
+# files and directories from the raw handoff into handoff/, so uploads are
+# never traversed and a symlink created by the sandbox cannot lead server file
+# tools out of the handoff tree to protected files.
 opencode_handoff_server_dir: "{{ opencode_data_dir }}/handoff-server"
