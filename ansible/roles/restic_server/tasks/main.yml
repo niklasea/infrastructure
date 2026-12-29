@@ -128,17 +128,49 @@
 
 - name: Create authentication entries
   become: true
-  community.general.htpasswd:
-    path: "{{ restic_server_htpasswd_file }}"
-    name: "{{ item }}"
-    password: "{{ vault_restic_server_users[item] }}"
-    hash_scheme: bcrypt
-    owner: "{{ restic_server_user }}"
-    group: "{{ restic_server_group }}"
-    mode: '0640'
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/python3
+      - -c
+      - |
+        import os
+        import sys
+
+        from passlib.apache import HtpasswdFile, htpasswd_context
+
+        path, user = sys.argv[1], sys.argv[2]
+        password = sys.stdin.read().rstrip("\n")
+        if os.path.exists(path):
+            htpasswd = HtpasswdFile(
+                path, new=False, default_scheme="bcrypt", context=htpasswd_context
+            )
+            changed = not htpasswd.check_password(user, password)
+        else:
+            htpasswd = HtpasswdFile(
+                path, new=True, default_scheme="bcrypt", context=htpasswd_context
+            )
+            changed = True
+        if changed:
+            htpasswd.set_password(user, password)
+            htpasswd.save()
+        print("changed" if changed else "unchanged")
+      - "{{ restic_server_htpasswd_file }}"
+      - "{{ item }}"
+    stdin: "{{ vault_restic_server_users[item] }}"
+    stdin_add_newline: false
+  register: _restic_server_htpasswd
+  changed_when: _restic_server_htpasswd.stdout == 'changed'
   loop: "{{ restic_server_repositories }}"
   no_log: true
   notify: Restart rest-server
+
+- name: Set authentication file permissions
+  become: true
+  ansible.builtin.file:
+    path: "{{ restic_server_htpasswd_file }}"
+    owner: "{{ restic_server_user }}"
+    group: "{{ restic_server_group }}"
+    mode: '0640'
 
 - name: Initialize repositories
   become: true
