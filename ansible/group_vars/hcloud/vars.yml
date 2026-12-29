@@ -14,3 +14,11 @@ dns_server_allowed_sources:
 
 # Overlay clients are unknown to the home gateway; skip client-name lookup.
 dns_server_client_lookup_address: ""
+
+inadyn_period: 600
+inadyn_ddns_configurations:
+  provider:
+    - default@cloudflare.com:
+        username: "{{ vault_home_domain }}"
+        password: "{{ vault_cloudflare.zone_key }}"
+        hostname: "{{ inventory_hostname }}.{{ vault_home_domain }}"

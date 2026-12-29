@@ -111,3 +111,6 @@
 
     - ansible.builtin.import_role:
         name: dns_server
+
+    - ansible.builtin.import_role:
+        name: inadyn
