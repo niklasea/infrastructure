@@ -72,6 +72,16 @@
     - { path: "{{ restic_client_cache_dir }}", mode: '0700' }
     - { path: "{{ restic_client_staging_dir }}", mode: '0700' }
     - { path: "{{ restic_client_job_dir }}", mode: '0700' }
+    - { path: "{{ restic_client_monitoring_state_dir }}", mode: '0700' }
+
+- name: Create backup monitoring textfile directory
+  become: true
+  ansible.builtin.file:
+    path: "{{ restic_client_monitoring_textfile_dir }}"
+    state: directory
+    owner: root
+    group: alloy
+    mode: '0750'
 
 - name: Write repository password
   become: true
@@ -104,6 +114,15 @@
   loop_control:
     label: "{{ item.name }}"
   no_log: true
+
+- name: Install backup monitoring helper
+  become: true
+  ansible.builtin.template:
+    src: backup-monitoring.sh.j2
+    dest: "{{ restic_client_monitoring_helper_path }}"
+    owner: root
+    group: root
+    mode: '0700'
 
 - name: Install backup job services
   become: true

@@ -12,6 +12,13 @@ restic_client_staging_dir: /var/backups/restic-staging
 restic_client_install_staging_dir: /usr/local/lib/restic-client/.staging
 restic_client_excludes_file: "{{ restic_client_config_dir }}/excludes"
 restic_client_job_dir: /usr/local/lib/restic/jobs
+restic_client_monitoring_state_dir: /var/lib/restic-monitoring
+restic_client_monitoring_helper_path: >-
+  {{ restic_client_job_dir }}/backup-monitoring.sh
+restic_client_monitoring_textfile_dir: >-
+  {{ monitoring_agent_textfile_directory
+     | default('/var/lib/alloy/textfile_collector') }}
+restic_client_monitoring_journal_tag: backup-monitor
 
 restic_client_jobs: []
 restic_client_excludes:
