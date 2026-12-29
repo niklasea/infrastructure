@@ -79,6 +79,21 @@
           61333230373035656336366239353763323739653033393431346464653965323435616436656135
           6332393338336132643563653637663731333339396162613830
 
+- name: Configure Singapore DNS tunnel
+  hosts: kubernetes-sin
+  tasks:
+    - ansible.builtin.import_role:
+        name: docker
+
+    - ansible.builtin.import_role:
+        name: firewall
+      vars:
+        firewall_rules:
+          - { chain: INPUT, rule: ACCEPT, port: 51819, proto: udp, comment: WireGuard DNS tunnel }
+
+    - ansible.builtin.import_role:
+        name: wireguard
+
 - name: Configure Hetzner DNS servers
   hosts: hcloud,!role_netbird
   tasks:
@@ -89,8 +104,8 @@
         name: firewall
       vars:
         firewall_rules:
-          - { chain: DOCKER-USER, rule: ACCEPT, src: '100.64.0.0/10', port: 53, proto: tcp, comment: Allow overlay DNS requests }
-          - { chain: DOCKER-USER, rule: ACCEPT, src: '100.64.0.0/10', port: 53, proto: udp, comment: Allow overlay DNS requests }
+          - { chain: DOCKER-USER, rule: ACCEPT, action: insert, src: "{{ dns_server_allowed_sources | join(',') }}", port: 53, proto: tcp, comment: Allow overlay and tunnel DNS requests }
+          - { chain: DOCKER-USER, rule: ACCEPT, action: insert, src: "{{ dns_server_allowed_sources | join(',') }}", port: 53, proto: udp, comment: Allow overlay and tunnel DNS requests }
           - { chain: DOCKER-USER, rule: DROP, port: 53, proto: tcp, comment: Drop external DNS requests }
           - { chain: DOCKER-USER, rule: DROP, port: 53, proto: udp, comment: Drop external DNS requests }
 
