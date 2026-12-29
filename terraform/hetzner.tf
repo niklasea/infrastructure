@@ -44,12 +44,13 @@ resource "hcloud_firewall" "netbird-stun-firewall" {
   }
 }
 
-# The Singapore WAN address is dynamic, so the source cannot be narrowed.
-# The tunnel is IPv4 only, so the router must use the server's IPv4 endpoint.
-resource "hcloud_firewall" "wireguard-sin-firewall" {
-  name = "wireguard-sin"
+# WireGuard uses a non-default port alongside NetBird's listener. Peers connect
+# from dynamic WAN addresses, so source addresses cannot be narrowed. The
+# tunnel is IPv4 only.
+resource "hcloud_firewall" "wireguard-firewall" {
+  name = "wireguard"
   rule {
-    description = "Allow the Singapore router DNS tunnel"
+    description = "Allow WireGuard"
     direction   = "in"
     protocol    = "udp"
     port        = "51819"
@@ -59,15 +60,14 @@ resource "hcloud_firewall" "wireguard-sin-firewall" {
 
 locals {
   firewall_ids = {
-    ssh-only      = hcloud_firewall.ssh-only-firewall.id
-    webserver     = hcloud_firewall.webserver-firewall.id
-    netbird       = hcloud_firewall.netbird-stun-firewall.id
-    wireguard-sin = hcloud_firewall.wireguard-sin-firewall.id
+    ssh-only  = hcloud_firewall.ssh-only-firewall.id
+    webserver = hcloud_firewall.webserver-firewall.id
+    netbird   = hcloud_firewall.netbird-stun-firewall.id
+    wireguard = hcloud_firewall.wireguard-firewall.id
   }
   default_firewall_ids = [
     local.firewall_ids["ssh-only"],
-    local.firewall_ids["webserver"],
-    local.firewall_ids["netbird"]
+    local.firewall_ids["webserver"]
   ]
 }
 
