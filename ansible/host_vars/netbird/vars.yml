@@ -22,11 +22,3 @@ netbird:
   relay_auth_secret: "{{ vault_netbird.relay_auth_secret }}"
   oidc_client_secret: "{{ vault_netbird.oidc_client_secret }}"
   database_encryption_key: "{{ vault_netbird.database_encryption_key }}"
-
-inadyn_period: 600
-inadyn_ddns_configurations:
-  provider:
-    - default@cloudflare.com:
-        username: "{{ vault_home_domain }}"
-        password: "{{ vault_cloudflare.zone_key }}"
-        hostname: "netbird.{{ vault_home_domain }}"

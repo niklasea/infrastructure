@@ -79,6 +79,12 @@
           61333230373035656336366239353763323739653033393431346464653965323435616436656135
           6332393338336132643563653637663731333339396162613830
 
+- name: Configure Hetzner DDNS
+  hosts: hcloud,!role_netbird
+  tasks:
+    - ansible.builtin.import_role:
+        name: inadyn
+
 - name: Configure Hetzner DNS servers
   hosts: hcloud,!role_netbird
   tasks:
