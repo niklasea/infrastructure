@@ -1,0 +1,227 @@
+import { Plugin } from "@opencode/plugin"
+
+type IdleCompactionOptions = {
+  idle_minutes?: unknown
+  min_tokens?: unknown
+}
+
+type TokenUsage = {
+  input?: number
+  output?: number
+  reasoning?: number
+  cache?: {
+    read?: number
+    write?: number
+  }
+}
+
+type ContextMessage = {
+  type?: string
+  tokens?: TokenUsage
+}
+
+type PendingTimer = {
+  timer?: ReturnType<typeof setTimeout>
+  cancelled: boolean
+}
+
+type IdleBackground = {
+  sessionID?: unknown
+}
+
+const DEFAULT_IDLE_MINUTES = 54
+const MINUTES_TO_MS = 60_000
+const DEFAULT_MIN_TOKENS = 500_000
+
+function resolveIdleMinutes(value: unknown): number {
+  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
+    return DEFAULT_IDLE_MINUTES
+  }
+  return value
+}
+
+function resolveMinTokens(value: unknown): number {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
+    return DEFAULT_MIN_TOKENS
+  }
+  return value
+}
+
+function tokenValue(value: unknown): number {
+  return typeof value === "number" && Number.isFinite(value) ? value : 0
+}
+
+function tokenSum(tokens: TokenUsage | undefined): number | undefined {
+  if (!tokens) return undefined
+  return (
+    tokenValue(tokens.input) +
+    tokenValue(tokens.output) +
+    tokenValue(tokens.reasoning) +
+    tokenValue(tokens.cache?.read) +
+    tokenValue(tokens.cache?.write)
+  )
+}
+
+/**
+ * Estimates active context tokens from the newest assistant message that
+ * recorded positive usage. Assistant messages without recorded usage are skipped.
+ * Compaction messages record their own request usage rather than the remaining
+ * context size, so encountering one first means the estimate is stale.
+ */
+function activeContextTokens(messages: ReadonlyArray<ContextMessage>): number | undefined {
+  for (let index = messages.length - 1; index >= 0; index--) {
+    const message = messages[index]
+    if (message.type === "compaction") return undefined
+    if (message.type === "assistant") {
+      const total = tokenSum(message.tokens)
+      if (total === undefined || total <= 0) continue
+      return total
+    }
+  }
+  return undefined
+}
+
+export default Plugin.define({
+  id: "idle-compaction",
+  async setup(ctx) {
+    const options = (ctx.options ?? {}) as IdleCompactionOptions
+    const idleMs = resolveIdleMinutes(options.idle_minutes) * MINUTES_TO_MS
+    const minTokens = resolveMinTokens(options.min_tokens)
+    const pending = new Map<string, PendingTimer>()
+    const admittedCompactions = new Set<string>()
+    let disposed = false
+
+    function cancel(sessionID: string): void {
+      const entry = pending.get(sessionID)
+      if (!entry) return
+      entry.cancelled = true
+      if (entry.timer !== undefined) clearTimeout(entry.timer)
+      pending.delete(sessionID)
+    }
+
+    function clearPending(): void {
+      for (const entry of pending.values()) {
+        entry.cancelled = true
+        if (entry.timer !== undefined) clearTimeout(entry.timer)
+      }
+      pending.clear()
+    }
+
+    async function compactIfIdle(sessionID: string, entry: PendingTimer): Promise<void> {
+      try {
+        const session = await ctx.session.get({ sessionID })
+        if (disposed || entry.cancelled || session.parentID || session.time?.archived) return
+        const messages = await ctx.session.context({ sessionID })
+        if (disposed || entry.cancelled) return
+        const tokens = activeContextTokens(messages)
+        if (tokens === undefined || tokens < minTokens) return
+        admittedCompactions.add(sessionID)
+        try {
+          await ctx.session.compact({ sessionID })
+        } catch (error) {
+          admittedCompactions.delete(sessionID)
+          throw error
+        }
+      } catch (error) {
+        console.error("[idle-compaction] compaction failed", { sessionID, error: String(error) })
+      } finally {
+        if (pending.get(sessionID) === entry) pending.delete(sessionID)
+      }
+    }
+
+    function schedule(sessionID: string): void {
+      cancel(sessionID)
+      if (disposed) return
+      const entry: PendingTimer = { cancelled: false }
+      pending.set(sessionID, entry)
+      void (async () => {
+        try {
+          const session = await ctx.session.get({ sessionID })
+          if (disposed || entry.cancelled || pending.get(sessionID) !== entry) return
+          if (session.parentID) {
+            pending.delete(sessionID)
+            return
+          }
+          entry.timer = setTimeout(() => {
+            void compactIfIdle(sessionID, entry)
+          }, idleMs)
+        } catch (error) {
+          if (pending.get(sessionID) === entry) pending.delete(sessionID)
+          console.error("[idle-compaction] session lookup failed", { sessionID, error: String(error) })
+        }
+      })()
+    }
+
+    await ctx.session.hook("experimental.idle", (event) => {
+      try {
+        const sessionID = String(event.sessionID)
+        cancel(sessionID)
+        // Background work owned by this session wakes it again when it finishes,
+        // so its next idle event starts a fresh countdown.
+        const background: ReadonlyArray<IdleBackground> = event.background ?? []
+        if (background.some((work) => String(work.sessionID) === sessionID)) return
+        schedule(sessionID)
+      } catch (error) {
+        console.error("[idle-compaction] idle handling failed", { error: String(error) })
+      }
+    })
+
+    await ctx.session.hook("prompt", (event) => {
+      const sessionID = String(event.sessionID)
+      cancel(sessionID)
+    })
+
+    const controller = new AbortController()
+    void (async () => {
+      try {
+        for await (const event of ctx.event.subscribe({
+          types: [
+            "session.execution.started",
+            "session.execution.failed",
+            "session.execution.interrupted",
+            "session.execution.succeeded",
+            "session.deleted",
+            "session.archived",
+          ],
+          signal: controller.signal,
+        })) {
+          try {
+            const sessionID = event?.data?.sessionID
+            if (sessionID === undefined) continue
+            const id = String(sessionID)
+            if (event.type === "session.deleted" || event.type === "session.archived") {
+              admittedCompactions.delete(id)
+              cancel(id)
+              continue
+            }
+            if (
+              event.type === "session.execution.failed" ||
+              event.type === "session.execution.interrupted"
+            ) {
+              // A compaction initiated by this plugin runs as control-only work,
+              // so its terminal event must not start another countdown.
+              if (admittedCompactions.delete(id)) continue
+              schedule(id)
+              continue
+            }
+            if (event.type === "session.execution.succeeded") {
+              admittedCompactions.delete(id)
+              continue
+            }
+            cancel(id)
+          } catch (error) {
+            console.error("[idle-compaction] event handling failed", { error: String(error) })
+          }
+        }
+      } catch {
+        return
+      }
+    })()
+
+    return () => {
+      disposed = true
+      controller.abort()
+      clearPending()
+    }
+  },
+})
