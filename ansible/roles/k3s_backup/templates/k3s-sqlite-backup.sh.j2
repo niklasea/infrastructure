@@ -1,0 +1,49 @@
+#!/bin/sh
+set -eu
+umask 077
+
+db_file="{{ k3s_backup_state_db }}"
+token_file="{{ k3s_backup_token_file }}"
+dest_dir="{{ k3s_backup_dir }}"
+offsite_dir="{{ k3s_backup_offsite_dir }}"
+retention_days="{{ k3s_backup_retention_days }}"
+
+if [ ! -f "$db_file" ]; then
+  echo "state.db absent (embedded etcd or server not initialized); skipping SQLite backup" >&2
+  exit 0
+fi
+
+mkdir -p "$dest_dir"
+chmod 0700 "$dest_dir"
+
+stage=$(mktemp -d "${TMPDIR:-/var/tmp}/k3s-sqlite-backup.XXXXXX")
+trap 'rm -rf "$stage"' EXIT INT TERM
+
+sqlite3 "$db_file" ".backup '$stage/state.db'"
+
+integrity=$(sqlite3 "$stage/state.db" 'PRAGMA integrity_check;')
+if [ "$integrity" != "ok" ]; then
+  echo "SQLite integrity check failed for $stage/state.db: $integrity" >&2
+  exit 1
+fi
+
+install -m 0600 "$token_file" "$stage/token"
+
+archive="k3s-sqlite-$(date -u +%Y%m%dT%H%M%SZ).tar"
+tar -C "$stage" -cf "$dest_dir/$archive" state.db token
+chmod 0600 "$dest_dir/$archive"
+
+if [ -n "$offsite_dir" ]; then
+  mkdir -p "$offsite_dir"
+  tmp_archive=$(mktemp "$offsite_dir/.k3s-sqlite-XXXXXX")
+  trap 'rm -rf "$stage"; rm -f "$tmp_archive"' EXIT INT TERM
+  cp "$dest_dir/$archive" "$tmp_archive"
+  # SMB shares without POSIX chmod support rely on mount permissions.
+  chmod 0600 "$tmp_archive" || true
+  mv -f "$tmp_archive" "$offsite_dir/$archive"
+  find "$offsite_dir" -maxdepth 1 -type f -name 'k3s-sqlite-*.tar' \
+    -mtime "+$retention_days" -delete
+fi
+
+find "$dest_dir" -maxdepth 1 -type f -name 'k3s-sqlite-*.tar' \
+  -mtime "+$retention_days" -delete

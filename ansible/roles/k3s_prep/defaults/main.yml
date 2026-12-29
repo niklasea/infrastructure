@@ -1,0 +1,8 @@
+---
+k3s_prep_kernel_modules:
+  - br_netfilter
+  - overlay
+  - vxlan
+k3s_prep_wt0_wait_attempts: 60
+k3s_prep_wt0_wait_sleep_seconds: 2
+k3s_prep_etc_hosts_path: /etc/hosts

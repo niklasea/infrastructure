@@ -1,0 +1,262 @@
+---
+- name: Prepare controller kubeconfig directory
+  hosts: localhost
+  gather_facts: false
+  become: false
+  tags: [k3s, k3s_kubeconfig]
+  tasks:
+    - name: Create controller kube directory
+      ansible.builtin.file:
+        path: "{{ lookup('env', 'HOME') }}/.kube"
+        state: directory
+        mode: '0700'
+
+- name: Enroll K3s nodes in NetBird
+  hosts: k3s_cluster
+  serial: 1
+  gather_facts: true
+  become: true
+  tags: [k3s, k3s_prep, k3s_server, k3s_agent]
+  tasks:
+    - name: Gather service facts
+      ansible.builtin.service_facts:
+
+    - name: Disable nftables service at boot
+      ansible.builtin.systemd_service:
+        name: nftables
+        enabled: false
+      when: "'nftables.service' in ansible_facts.services"
+
+    - name: Enroll node in NetBird overlay
+      ansible.builtin.import_role:
+        name: netbird_peer
+      vars:
+        netbird_peer_setup_key: "{{ vault_k3s_netbird_setup_key }}"
+        netbird_peer_disable_ipv6_discovery: true
+
+    - name: Read NetBird interface IPv4 address
+      ansible.builtin.command:
+        argv:
+          - ip
+          - -4
+          - -j
+          - addr
+          - show
+          - dev
+          - wt0
+      register: k3s_netbird_addr_result
+      changed_when: false
+      retries: 12
+      delay: 5
+      until: >-
+        k3s_netbird_addr_result.rc == 0 and
+        ((k3s_netbird_addr_result.stdout | from_json)
+        | map(attribute='addr_info') | flatten
+        | selectattr('family', 'equalto', 'inet') | list | length) > 0
+
+    - name: Record node NetBird IPv4 address
+      ansible.builtin.set_fact:
+        netbird_ipv4: >-
+          {{ ((k3s_netbird_addr_result.stdout | from_json)
+          | map(attribute='addr_info') | flatten
+          | selectattr('family', 'equalto', 'inet')
+          | map(attribute='local') | first) }}
+        cacheable: true
+
+    - name: Verify node has a NetBird CGNAT IPv4 address
+      ansible.builtin.assert:
+        that:
+          - netbird_ipv4 is ansible.utils.in_network('100.64.0.0/10')
+        fail_msg: >-
+          Expected wt0 IPv4 {{ netbird_ipv4 }} to be inside the NetBird
+          CGNAT range 100.64.0.0/10.
+        quiet: true
+
+- name: Prepare K3s node hosts
+  hosts: k3s_cluster
+  gather_facts: true
+  become: true
+  tags: [k3s, k3s_prep, k3s_server, k3s_agent]
+  tasks:
+    - name: Read NetBird interface IPv4 address for K3s configuration
+      ansible.builtin.command:
+        argv:
+          - ip
+          - -4
+          - -j
+          - addr
+          - show
+          - dev
+          - wt0
+      register: k3s_prep_netbird_addr_result
+      changed_when: false
+      retries: 12
+      delay: 5
+      until: >-
+        k3s_prep_netbird_addr_result.rc == 0 and
+        ((k3s_prep_netbird_addr_result.stdout | from_json)
+        | map(attribute='addr_info') | flatten
+        | selectattr('family', 'equalto', 'inet') | list | length) > 0
+
+    - name: Record node NetBird IPv4 address for K3s configuration
+      ansible.builtin.set_fact:
+        netbird_ipv4: >-
+          {{ ((k3s_prep_netbird_addr_result.stdout | from_json)
+          | map(attribute='addr_info') | flatten
+          | selectattr('family', 'equalto', 'inet')
+          | map(attribute='local') | first) }}
+        cacheable: true
+
+    - name: Verify node has a NetBird CGNAT IPv4 address for K3s configuration
+      ansible.builtin.assert:
+        that:
+          - netbird_ipv4 is ansible.utils.in_network('100.64.0.0/10')
+        fail_msg: >-
+          Expected wt0 IPv4 {{ netbird_ipv4 }} to be inside the NetBird
+          CGNAT range 100.64.0.0/10.
+        quiet: true
+
+    - name: Prepare K3s node
+      ansible.builtin.import_role:
+        name: k3s_prep
+
+    - name: Configure K3s node firewall
+      ansible.builtin.import_role:
+        name: firewall
+      vars:
+        firewall_policies:
+          - chain: INPUT
+            policy: DROP
+          - chain: FORWARD
+            policy: DROP
+        firewall_rules: >-
+          {{ k3s_firewall_rules + k3s_extra_firewall_rules }}
+
+    - name: Prepare K3s prerequisites
+      ansible.builtin.import_role:
+        name: k3s.orchestration.prereq
+      vars:
+        manage_firewall: false  # noqa: var-naming[no-role-prefix]
+
+- name: Install K3s servers
+  hosts: k3s_server
+  serial: 1
+  gather_facts: true
+  become: true
+  tags: [k3s, k3s_server]
+  tasks:
+    - name: Install and configure K3s server
+      ansible.builtin.import_role:
+        name: k3s.orchestration.k3s_server
+      vars:
+        token: "{{ vault_k3s_token }}"
+      no_log: true
+      tags: [k3s, k3s_server]
+
+    - name: Read server kubeconfig  # noqa: run-once[task]
+      ansible.builtin.slurp:
+        src: /etc/rancher/k3s/k3s.yaml
+      register: k3s_server_kubeconfig_file
+      no_log: true
+      changed_when: false
+      run_once: true
+      tags: [k3s, k3s_server, k3s_kubeconfig]
+
+    - name: Write controller kubeconfig  # noqa: run-once[task]
+      ansible.builtin.copy:
+        content: >-
+          {{ (k3s_server_kubeconfig_file.content | b64decode)
+          | replace('https://127.0.0.1:6443',
+            'https://' ~ (api_endpoint | ansible.utils.ipwrap)
+            ~ ':' ~ (api_port | string)) }}
+        dest: "{{ kubeconfig }}"
+        mode: '0600'
+      delegate_to: localhost
+      become: false
+      no_log: true
+      run_once: true
+      tags: [k3s, k3s_server, k3s_kubeconfig]
+
+- name: Install K3s agents
+  hosts: k3s_agent
+  serial: 1
+  gather_facts: true
+  become: true
+  tags: [k3s, k3s_agent]
+  tasks:
+    - name: Install and configure K3s agent
+      ansible.builtin.import_role:
+        name: k3s.orchestration.k3s_agent
+      vars:
+        token: "{{ vault_k3s_token }}"
+      no_log: true
+      tags: [k3s, k3s_agent]
+
+- name: Label cluster nodes
+  hosts: k3s_server
+  gather_facts: false
+  become: true
+  tags: [k3s, k3s_server, k3s_agent, k3s_addons]
+  tasks:
+    - name: Wait for cluster nodes to be ready  # noqa: run-once[task]
+      ansible.builtin.command:
+        argv:
+          - k3s
+          - kubectl
+          - wait
+          - --for=condition=Ready
+          - "node/{{ item }}"
+          - --timeout=300s
+      register: k3s_node_wait
+      loop: "{{ groups['k3s_cluster'] }}"
+      changed_when: false
+      run_once: true
+
+    - name: Label cluster nodes  # noqa: run-once[task]
+      ansible.builtin.command:
+        argv: >-
+          {{ ['k3s', 'kubectl', 'label', 'node', item,
+          'site=' ~ hostvars[item]['k3s_node_site']]
+          + (['ingress-public=true']
+             if item in groups['k3s_public_ingress'] else [])
+          + (['ingress-internal=true']
+             if item in groups['k3s_internal_ingress'] else [])
+          + ['--overwrite'] }}
+      loop: "{{ groups['k3s_cluster'] }}"
+      # kubectl label reports the node even when labels are unchanged.
+      changed_when: false
+      run_once: true
+
+- name: Apply cluster add-ons
+  hosts: k3s_server
+  gather_facts: true
+  become: true
+  tags: [k3s, k3s_addons]
+  tasks:
+    - name: Manage K3s cluster add-ons  # noqa: run-once[task]
+      ansible.builtin.import_role:
+        name: k3s_addons
+      run_once: true
+      tags: [k3s, k3s_addons]
+
+- name: Configure private ingress proxy
+  hosts: k3s_internal_ingress
+  gather_facts: true
+  become: true
+  tags: [k3s, k3s_haproxy]
+  tasks:
+    - name: Configure HAProxy for private ingress
+      ansible.builtin.import_role:
+        name: k3s_haproxy
+      tags: [k3s, k3s_haproxy]
+
+- name: Configure control-plane SQLite backups
+  hosts: k3s_server
+  gather_facts: true
+  become: true
+  tags: [k3s, k3s_backup]
+  tasks:
+    - name: Configure K3s SQLite datastore backups
+      ansible.builtin.import_role:
+        name: k3s_backup
+      tags: [k3s, k3s_backup]

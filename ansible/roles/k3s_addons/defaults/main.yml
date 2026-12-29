@@ -1,0 +1,4 @@
+---
+k3s_addons_manifest_dir: /var/lib/k3s-ansible/manifests
+k3s_addons_wait_retries: 18
+k3s_addons_wait_delay: 10

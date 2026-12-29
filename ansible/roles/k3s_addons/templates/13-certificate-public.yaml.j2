@@ -1,0 +1,15 @@
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: public-tls
+  namespace: ingress-public
+spec:
+  secretName: public-tls
+  issuerRef:
+    name: letsencrypt-cloudflare
+    kind: ClusterIssuer
+  dnsNames:
+{% for name in k3s_public_dns_names %}
+    - {{ name | to_json }}
+{% endfor %}

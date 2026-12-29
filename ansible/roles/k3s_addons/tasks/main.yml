@@ -1,0 +1,222 @@
+---
+- name: Render add-on manifests
+  ansible.builtin.import_tasks: render.yml
+
+- name: Wait for K3s bundled CRDs to be established
+  become: true
+  ansible.builtin.command:
+    argv:
+      - k3s
+      - kubectl
+      - wait
+      - --for=condition=Established
+      - crd/gatewayclasses.gateway.networking.k8s.io
+      - crd/gateways.gateway.networking.k8s.io
+      - crd/httproutes.gateway.networking.k8s.io
+      - crd/helmcharts.helm.cattle.io
+      - crd/helmchartconfigs.helm.cattle.io
+      - --timeout=180s
+  register: k3s_addons_crd_wait
+  changed_when: false
+
+- name: Apply stage 1 add-on manifests
+  become: true
+  ansible.builtin.command:
+    argv:
+      - k3s
+      - kubectl
+      - apply
+      - -f
+      - "{{ k3s_addons_manifest_dir }}/{{ item.file }}"
+  loop: >-
+    {{ k3s_addons_manifests
+    | selectattr('stage', 'equalto', 1) | list }}
+  loop_control:
+    label: "{{ item.file }}"
+  register: k3s_addons_stage1_apply
+  changed_when: >-
+    ('created' in k3s_addons_stage1_apply.stdout) or
+    ('configured' in k3s_addons_stage1_apply.stdout)
+  no_log: "{{ item.no_log | default(false) }}"
+
+- name: Wait for public Traefik Deployment
+  become: true
+  ansible.builtin.command:
+    argv:
+      - k3s
+      - kubectl
+      - -n
+      - kube-system
+      - get
+      - deployment
+      - traefik
+      - -o
+      - json
+  register: k3s_addons_public
+  changed_when: false
+  retries: "{{ k3s_addons_wait_retries }}"
+  delay: "{{ k3s_addons_wait_delay }}"
+  until: >-
+    k3s_addons_public.rc == 0 and
+    (((k3s_addons_public.stdout | from_json).spec.template.spec.nodeSelector
+    | default({}))['ingress-public'] | default('')) == 'true' and
+    (((k3s_addons_public.stdout | from_json).status.observedGeneration
+    | default(-1)) | int) >=
+    (((k3s_addons_public.stdout | from_json).metadata.generation
+    | default(0)) | int)
+
+- name: Wait for public Traefik rollout
+  become: true
+  ansible.builtin.command:
+    argv:
+      - k3s
+      - kubectl
+      - -n
+      - kube-system
+      - rollout
+      - status
+      - deployment/traefik
+      - --timeout=300s
+  register: k3s_addons_public_traefik_rollout
+  changed_when: false
+
+- name: Wait for cert-manager Deployments to exist
+  become: true
+  ansible.builtin.command:
+    argv:
+      - k3s
+      - kubectl
+      - -n
+      - cert-manager
+      - get
+      - deployment
+      - "{{ item }}"
+      - -o
+      - json
+  loop:
+    - cert-manager
+    - cert-manager-webhook
+    - cert-manager-cainjector
+  loop_control:
+    label: "{{ item }}"
+  register: k3s_addons_cert_deploy
+  changed_when: false
+  retries: "{{ k3s_addons_wait_retries }}"
+  delay: "{{ k3s_addons_wait_delay }}"
+  until: >-
+    k3s_addons_cert_deploy.rc == 0 and
+    (((k3s_addons_cert_deploy.stdout | from_json).status.observedGeneration
+    | default(-1)) | int) >=
+    (((k3s_addons_cert_deploy.stdout | from_json).metadata.generation
+    | default(0)) | int)
+
+- name: Wait for cert-manager Deployment rollouts
+  become: true
+  ansible.builtin.command:
+    argv:
+      - k3s
+      - kubectl
+      - -n
+      - cert-manager
+      - rollout
+      - status
+      - "deployment/{{ item }}"
+      - --timeout=300s
+  loop:
+    - cert-manager
+    - cert-manager-webhook
+    - cert-manager-cainjector
+  loop_control:
+    label: "{{ item }}"
+  register: k3s_addons_cert_manager_rollout
+  changed_when: false
+
+- name: Wait for cert-manager CRDs to be established
+  become: true
+  ansible.builtin.command:
+    argv:
+      - k3s
+      - kubectl
+      - wait
+      - --for=condition=Established
+      - crd/certificates.cert-manager.io
+      - crd/clusterissuers.cert-manager.io
+      - --timeout=180s
+  register: k3s_addons_cert_manager_crds
+  changed_when: false
+
+- name: Wait for private Traefik Deployment
+  become: true
+  ansible.builtin.command:
+    argv:
+      - k3s
+      - kubectl
+      - -n
+      - traefik-internal
+      - get
+      - deployment
+      - traefik-internal
+      - -o
+      - json
+  register: k3s_addons_private_deploy
+  changed_when: false
+  retries: "{{ k3s_addons_wait_retries }}"
+  delay: "{{ k3s_addons_wait_delay }}"
+  until: >-
+    k3s_addons_private_deploy.rc == 0 and
+    (((k3s_addons_private_deploy.stdout | from_json).status.observedGeneration
+    | default(-1)) | int) >=
+    (((k3s_addons_private_deploy.stdout | from_json).metadata.generation
+    | default(0)) | int)
+
+- name: Wait for private Traefik rollout
+  become: true
+  ansible.builtin.command:
+    argv:
+      - k3s
+      - kubectl
+      - -n
+      - traefik-internal
+      - rollout
+      - status
+      - deployment/traefik-internal
+      - --timeout=300s
+  register: k3s_addons_internal_traefik_rollout
+  changed_when: false
+
+- name: Wait for private Traefik Service
+  become: true
+  ansible.builtin.command:
+    argv:
+      - k3s
+      - kubectl
+      - -n
+      - traefik-internal
+      - get
+      - svc
+      - traefik-internal
+  register: k3s_addons_internal_traefik_service
+  changed_when: false
+  retries: "{{ k3s_addons_wait_retries }}"
+  delay: "{{ k3s_addons_wait_delay }}"
+  until: k3s_addons_internal_traefik_service.rc == 0
+
+- name: Apply stage 2 add-on manifests
+  become: true
+  ansible.builtin.command:
+    argv:
+      - k3s
+      - kubectl
+      - apply
+      - -f
+      - "{{ k3s_addons_manifest_dir }}/{{ item.file }}"
+  loop: >-
+    {{ k3s_addons_manifests
+    | selectattr('stage', 'equalto', 2) | list }}
+  loop_control:
+    label: "{{ item.file }}"
+  register: k3s_addons_stage2_apply
+  changed_when: >-
+    ('created' in k3s_addons_stage2_apply.stdout) or
+    ('configured' in k3s_addons_stage2_apply.stdout)
+  no_log: "{{ item.no_log | default(false) }}"

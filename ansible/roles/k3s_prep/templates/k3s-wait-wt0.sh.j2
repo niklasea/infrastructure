@@ -1,0 +1,25 @@
+#!/bin/sh
+set -eu
+
+expected="${1:-}"
+attempts={{ k3s_prep_wt0_wait_attempts | default(60) }}
+interval={{ k3s_prep_wt0_wait_sleep_seconds | default(2) }}
+
+if [ -z "$expected" ]; then
+  echo "usage: k3s-wait-wt0 <expected-ipv4>" >&2
+  exit 1
+fi
+
+i=0
+while [ "$i" -lt "$attempts" ]; do
+  if ip -4 -o addr show dev wt0 2>/dev/null | grep -q -F " inet ${expected}/"; then
+    exit 0
+  fi
+  i=$((i + 1))
+  if [ "$i" -lt "$attempts" ]; then
+    sleep "$interval"
+  fi
+done
+
+echo "k3s-wait-wt0: timed out waiting for ${expected} on wt0" >&2
+exit 1

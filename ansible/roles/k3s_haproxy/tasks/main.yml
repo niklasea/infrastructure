@@ -1,0 +1,52 @@
+---
+- name: Resolve private ingress endpoints
+  ansible.builtin.import_tasks: clusterip.yml
+
+- name: Install HAProxy
+  become: true
+  ansible.builtin.apt:
+    name: haproxy
+    state: present
+    update_cache: true
+
+- name: Create HAProxy systemd drop-in directory
+  become: true
+  ansible.builtin.file:
+    path: /etc/systemd/system/haproxy.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Render HAProxy configuration and NetBird drop-in
+  become: true
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - src: haproxy.cfg.j2
+      dest: /etc/haproxy/haproxy.cfg
+      mode: '0644'
+    - src: haproxy-netbird.conf.j2
+      dest: /etc/systemd/system/haproxy.service.d/10-netbird.conf
+      mode: '0644'
+    - src: "{{ role_path }}/../k3s_prep/templates/k3s-wait-wt0.sh.j2"
+      dest: /usr/local/sbin/k3s-wait-wt0
+      mode: '0755'
+  loop_control:
+    label: "{{ item.dest }}"
+  no_log: "{{ item.no_log | default(false) }}"
+  register: k3s_haproxy_templates
+
+- name: Reload systemd and start HAProxy
+  become: true
+  ansible.builtin.systemd_service:
+    name: haproxy
+    enabled: true
+    state: >-
+      {{ 'restarted' if (k3s_haproxy_templates is changed)
+      else 'started' }}
+    daemon_reload: true

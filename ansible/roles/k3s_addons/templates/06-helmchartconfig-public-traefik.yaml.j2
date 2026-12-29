@@ -1,0 +1,61 @@
+---
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: traefik
+  namespace: kube-system
+spec:
+  valuesContent: |-
+    service:
+      spec:
+        type: NodePort
+        externalTrafficPolicy: Local
+    providers:
+      kubernetesGateway:
+        enabled: true
+        gatewayClass: traefik-public
+        gateways:
+          - name: public
+            namespace: ingress-public
+      kubernetesIngress:
+        enabled: false
+        publishedService:
+          enabled: false
+      kubernetesCRD:
+        enabled: false
+    ingressClass:
+      enabled: false
+    ports:
+      web:
+        nodePort: 30080
+      websecure:
+        nodePort: 30443
+        http3:
+          enabled: false
+    gateway:
+      enabled: false
+    gatewayClass:
+      enabled: true
+      name: traefik-public
+    ingressRoute:
+      dashboard:
+        enabled: false
+    api:
+      dashboard: false
+    deployment:
+      replicas: {{ k3s_public_traefik_replicas }}
+    updateStrategy:
+      type: RollingUpdate
+      rollingUpdate:
+        maxSurge: 0
+        maxUnavailable: 1
+    nodeSelector:
+      ingress-public: "true"
+    affinity:
+      podAntiAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          - labelSelector:
+              matchLabels:
+                app.kubernetes.io/name: traefik
+                app.kubernetes.io/instance: traefik-kube-system
+            topologyKey: kubernetes.io/hostname

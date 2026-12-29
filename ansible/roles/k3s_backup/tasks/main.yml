@@ -1,0 +1,25 @@
+---
+- name: Ensure sqlite3 is installed
+  become: true
+  ansible.builtin.package:
+    name: sqlite3
+    state: present
+
+- name: Install K3s SQLite backup script
+  become: true
+  ansible.builtin.template:
+    src: k3s-sqlite-backup.sh.j2
+    dest: "{{ k3s_backup_script_path }}"
+    owner: root
+    group: root
+    mode: '0700'
+
+- name: Schedule K3s SQLite backups
+  become: true
+  ansible.builtin.cron:
+    name: K3s SQLite datastore backup
+    user: root
+    hour: "{{ k3s_backup_cron_hour }}"
+    minute: "{{ k3s_backup_cron_minute }}"
+    job: "{{ k3s_backup_script_path }}"
+    state: present

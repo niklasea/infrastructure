@@ -1,0 +1,71 @@
+---
+apiVersion: helm.cattle.io/v1
+kind: HelmChart
+metadata:
+  name: traefik-internal
+  namespace: kube-system
+spec:
+  repo: https://traefik.github.io/charts
+  chart: traefik
+  version: "{{ k3s_traefik_internal_chart_version }}"
+  targetNamespace: traefik-internal
+  createNamespace: true
+  serverSide: "false"
+  valuesContent: |-
+    image:
+      tag: "{{ k3s_traefik_internal_image_tag }}"
+    service:
+      spec:
+        type: ClusterIP
+        internalTrafficPolicy: Local
+    ports:
+      web:
+        expose:
+          default: false
+      websecure:
+        port: 8443
+        exposedPort: 8443
+        http3:
+          enabled: false
+    providers:
+      kubernetesGateway:
+        enabled: true
+        gatewayClass: traefik-internal
+        gateways:
+          - name: internal
+            namespace: traefik-internal
+      kubernetesIngress:
+        enabled: false
+        publishedService:
+          enabled: false
+      kubernetesCRD:
+        enabled: false
+    ingressClass:
+      enabled: false
+    gateway:
+      enabled: false
+    gatewayClass:
+      enabled: true
+      name: traefik-internal
+    ingressRoute:
+      dashboard:
+        enabled: false
+    api:
+      dashboard: false
+    deployment:
+      replicas: {{ k3s_internal_traefik_replicas }}
+    updateStrategy:
+      type: RollingUpdate
+      rollingUpdate:
+        maxSurge: 0
+        maxUnavailable: 1
+    nodeSelector:
+      ingress-internal: "true"
+    affinity:
+      podAntiAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          - labelSelector:
+              matchLabels:
+                app.kubernetes.io/name: traefik
+                app.kubernetes.io/instance: traefik-internal-traefik-internal
+            topologyKey: kubernetes.io/hostname
