@@ -1,9 +1,4 @@
 ---
-# IPv4 and IPv6 rules are kept in separate lists because source/destination
-# addresses and the ICMP protocol differ between the two families.
-firewall_rules: []
-firewall_rules_ipv6: []
-
 firewall_rules_default:
   - chain: INPUT
     rule: ACCEPT
@@ -41,7 +36,13 @@ firewall_rules_ipv6_default:
     proto: tcp
     comment: SSH
 
+firewall_rules: []
+firewall_rules_ipv6: []
+firewall_policies: "{{ [] }}"
+
 firewall_rules_all: >-
   {{ firewall_rules_default + firewall_rules }}
 firewall_rules_ipv6_all: >-
   {{ firewall_rules_ipv6_default + firewall_rules_ipv6 }}
+firewall_staging_dir: /run/ansible-firewall
+firewall_persist_dir: /etc/iptables

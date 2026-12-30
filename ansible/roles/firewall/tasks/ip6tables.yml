@@ -1,4 +1,32 @@
 ---
+- name: Ensure IPv6 DOCKER-USER chain exists
+  become: true
+  ansible.builtin.iptables:
+    ip_version: ipv6
+    chain: DOCKER-USER
+    chain_management: true
+    state: present
+  when: >-
+    firewall_rules_ipv6_all
+    | selectattr('chain', 'defined')
+    | selectattr('chain', 'equalto', 'DOCKER-USER')
+    | list | length > 0
+
+- name: Ensure IPv6 FORWARD jumps to DOCKER-USER
+  become: true
+  ansible.builtin.iptables:
+    ip_version: ipv6
+    table: filter
+    chain: FORWARD
+    jump: DOCKER-USER
+    state: present
+    action: append
+  when: >-
+    firewall_rules_ipv6_all
+    | selectattr('chain', 'defined')
+    | selectattr('chain', 'equalto', 'DOCKER-USER')
+    | list | length > 0
+
 - name: Set IPv6 iptables rules
   become: true
   ansible.builtin.iptables:
@@ -24,55 +52,5 @@
     ip_version: ipv6
     chain: "{{ item.chain | default('INPUT') }}"
     policy: "{{ item.policy }}"
-  when: firewall_policies is defined
+  when: firewall_policies | length > 0
   loop: "{{ firewall_policies }}"
-
-- tags: firewall_reset_all
-  block:
-    # See iptables.yml: persist only user-managed rules, never Docker's raw,
-    # mangle or nat state.
-    - name: (Debian) Get user-managed IPv6 iptables rules
-      become: true
-      ansible.builtin.shell:
-        cmd: |
-          set -o pipefail
-          ip6tables-save -t filter | awk '
-            /^#/                            { next }
-            /^:DOCKER-USER /                { sub(/\[[0-9]+:[0-9]+\]$/, "[0:0]"); print; next }
-            /^:DOCKER/                      { next }
-            /^-A DOCKER-USER /              { print; next }
-            /-j DOCKER-USER([[:space:]]|$)/ { print; next }
-            /-j DOCKER/                     { next }
-            /^-A DOCKER/                    { next }
-            /^:/                            { sub(/\[[0-9]+:[0-9]+\]$/, "[0:0]") }
-            { print }
-          '
-        executable: /bin/bash
-      register: firewall_ip6tables_save
-      changed_when: false
-      check_mode: false
-
-    - name: (Debian) Validate IPv6 iptables rules
-      become: true
-      ansible.builtin.command:
-        cmd: ip6tables-restore -w 5 --test
-        stdin: "{{ firewall_ip6tables_save.stdout }}"
-      changed_when: false
-      check_mode: false
-
-    - name: (Debian) Create iptables conf dir
-      become: true
-      ansible.builtin.file:
-        path: /etc/iptables
-        state: directory
-        mode: '755'
-
-    - name: (Debian) Save IPv6 iptables rules
-      become: true
-      ansible.builtin.copy:
-        content: "{{ firewall_ip6tables_save.stdout }}\n"
-        dest: /etc/iptables/rules.v6
-        mode: '644'
-      # The snapshot also captures rules other services add at runtime, so their
-      # churn would otherwise report as a role change.
-      changed_when: false

@@ -34,10 +34,6 @@
         name: common
     - ansible.builtin.include_role:
         name: firewall
-      vars:
-        firewall_policies:
-          - { chain: INPUT, policy: DROP }
-          - { chain: FORWARD, policy: DROP }
 
 - name: Deploy GitHub Actions runner
   hosts: github-actions-agent

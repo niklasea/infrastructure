@@ -11,12 +11,6 @@
     - ansible.builtin.import_role:
         name: common
     - ansible.builtin.import_role:
-        name: firewall
-      vars:
-        firewall_policies:
-          - { chain: INPUT, policy: DROP }
-          - { chain: FORWARD, policy: DROP }
-    - ansible.builtin.import_role:
         name: smb_mount
     - ansible.builtin.import_role:
         name: monitoring_agent
@@ -27,17 +21,10 @@
 - name: Internal docker server
   hosts: internal-docker
   tasks:
+    - ansible.builtin.include_role:
+        name: docker
     - ansible.builtin.import_role:
         name: firewall
-      vars:
-        firewall_rules:
-          - { chain: INPUT, rule: ACCEPT, port: 443, proto: tcp, comment: HTTPS }
-          - { chain: INPUT, rule: ACCEPT, port: 80, proto: tcp, comment: HTTP }
-          - { chain: DOCKER-USER, rule: RETURN, src: "{{ opencode_allowed_network }}", port: "{{ opencode_port }}", proto: tcp, comment: OpenCode from the allowed network }
-          - { chain: DOCKER-USER, rule: DROP, port: "{{ opencode_port }}", proto: tcp, comment: OpenCode from outside the allowed network }
-        firewall_rules_ipv6:
-          - { chain: INPUT, rule: ACCEPT, port: 443, proto: tcp, comment: HTTPS }
-          - { chain: INPUT, rule: ACCEPT, port: 80, proto: tcp, comment: HTTP }
     - ansible.builtin.import_role:
         name: monitoring
     - ansible.builtin.import_role:
@@ -137,15 +124,16 @@
         minute: 0
         state: present
 
+- name: Configure host firewall
+  hosts: all,!vyos,!localhost
+  tasks:
+    - ansible.builtin.import_role:
+        name: firewall
+
 - name: Configure RetroPie
   hosts: retropie
   tasks:
     - ansible.builtin.import_role:
         name: firewall
-      vars:
-        firewall_rules:
-          - { port: '8080', proto: 'tcp', comment: 'Remote control' }
-        firewall_rules_ipv6:
-          - { port: '8080', proto: 'tcp', comment: 'Remote control' }
     - ansible.builtin.import_role:
         name: wireguard
