@@ -2,8 +2,7 @@ import { Plugin } from "@opencode/plugin"
 
 type IdleCompactionOptions = {
   idle_minutes?: unknown
-  buffer?: unknown
-  min_ratio?: unknown
+  min_window_ratio?: unknown
 }
 
 type ModelRef = {
@@ -51,11 +50,6 @@ type IdleBackground = {
 
 const DEFAULT_IDLE_MINUTES = 54
 const MINUTES_TO_MS = 60_000
-const DEFAULT_MIN_RATIO = 0.5
-// Keep in sync with OpenCode's automatic compaction ceiling calculation;
-// a mismatch would fire idle compaction at a different context size.
-const RESERVE_MIN = 16_000
-const RESERVE_SHARE = 0.15
 
 function resolveIdleMinutes(value: unknown): number {
   if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
@@ -64,9 +58,9 @@ function resolveIdleMinutes(value: unknown): number {
   return value
 }
 
-function resolveMinRatio(value: unknown): number {
+function resolveMinWindowRatio(value: unknown): number | undefined {
   if (typeof value !== "number" || !Number.isFinite(value) || value <= 0 || value > 1) {
-    return DEFAULT_MIN_RATIO
+    return undefined
   }
   return value
 }
@@ -117,21 +111,6 @@ function inputWindow(limit: ModelLimit | undefined): number | undefined {
       ? limit.context
       : undefined
   return input && context ? Math.min(input, context) : input || context
-}
-
-function autoCompactionTrigger(limit: ModelLimit | undefined, buffer: unknown): number | undefined {
-  const window = inputWindow(limit)
-  if (window === undefined || window <= 0) return undefined
-  const tokens =
-    typeof buffer === "string"
-      ? Math.round((window * Number.parseFloat(buffer)) / 100)
-      : typeof buffer === "number"
-        ? buffer
-        : undefined
-  if (tokens !== undefined && Number.isFinite(tokens) && tokens < window) return window - tokens
-  return (
-    window - Math.max(Math.floor(window * RESERVE_SHARE), window >= 2 * RESERVE_MIN ? RESERVE_MIN : 0)
-  )
 }
 
 function tokenValue(value: unknown): number {
@@ -185,8 +164,14 @@ export default Plugin.define({
   async setup(ctx) {
     const options = (ctx.options ?? {}) as IdleCompactionOptions
     const idleMs = resolveIdleMinutes(options.idle_minutes) * MINUTES_TO_MS
-    const minRatio = resolveMinRatio(options.min_ratio)
-    const buffer = options.buffer
+    const configuredMinWindowRatio = resolveMinWindowRatio(options.min_window_ratio)
+    if (configuredMinWindowRatio === undefined) {
+      console.error("[idle-compaction] min_window_ratio must be a finite number in (0, 1]", {
+        value: options.min_window_ratio,
+      })
+      return () => {}
+    }
+    const minWindowRatio = configuredMinWindowRatio
     const pending = new Map<string, PendingTimer>()
     const admittedCompactions = new Set<string>()
     let disposed = false
@@ -310,15 +295,15 @@ export default Plugin.define({
           return undefined
         }
       }
-      const trigger = autoCompactionTrigger(model.limit, buffer)
-      if (trigger === undefined) {
+      const window = inputWindow(model.limit)
+      if (window === undefined || window <= 0) {
         console.error("[idle-compaction] cannot resolve model context window", {
           sessionID,
           model: formatModelInfo(model),
         })
         return undefined
       }
-      return trigger * minRatio
+      return window * minWindowRatio
     }
 
     async function compactIfIdle(sessionID: string, entry: PendingTimer): Promise<void> {

@@ -109,9 +109,12 @@ opencode_tool_output_max_bytes: 32768
 # Requires >= 2.3.1. Older images ignore the field and use their own default.
 opencode_compaction_background: false
 opencode_compaction_keep_tokens: 10000
-opencode_compaction_buffer: "40%"
+# Percentage of the model context window reserved by OpenCode's automatic
+# compaction.
+opencode_compaction_buffer_percent: 40
 # Compact top-level sessions after they have been idle for this long when
-# their active context reaches this share of the auto-compaction trigger.
+# their active context reaches the configured share of the window left after
+# the compaction buffer.
 opencode_compaction_idle_minutes: 54
 opencode_compaction_idle_min_ratio: 0.5
 
