@@ -402,7 +402,8 @@
       "package": "/etc/opencode/plugins/idle-compaction",
       "options": {
         "idle_minutes": {{ opencode_compaction_idle_minutes }},
-        "min_tokens": {{ opencode_compaction_idle_min_tokens }}
+        "buffer": {{ opencode_compaction_buffer | to_json }},
+        "min_ratio": {{ opencode_compaction_idle_min_ratio }}
       }
     },
     "/etc/opencode/plugins/orchestrator-prompt",
@@ -440,7 +441,7 @@
     "keep": {
       "tokens": {{ opencode_compaction_keep_tokens }}
     },
-    "buffer": "{{ opencode_compaction_buffer }}"
+    "buffer": {{ opencode_compaction_buffer | to_json }}
   },
   "mcp": {
     "servers": {
