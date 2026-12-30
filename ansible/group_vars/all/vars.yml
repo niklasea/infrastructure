@@ -1,4 +1,10 @@
 ---
+firewall_policies:
+  - chain: INPUT
+    policy: DROP
+  - chain: FORWARD
+    policy: DROP
+
 internal_network_ipv4: '172.21.1.0/24'
 public_network_ipv4: '172.21.2.0/24'
 guest_network_ipv4: '172.21.9.0/24'
