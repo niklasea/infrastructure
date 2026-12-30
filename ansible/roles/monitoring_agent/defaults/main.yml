@@ -14,7 +14,7 @@ monitoring_agent_scrape_timeout: 10s
 
 # Keep the allowlist narrow: only core units whose failure needs attention.
 monitoring_agent_systemd_unit_include: >-
-  ^(containerd|cron|crond|docker|haproxy|k3s|k3s-agent|netbird|netfilter-persistent|qemu-guest-agent|ssh|sshd|systemd-timesyncd)[.]service$
+  ^(containerd|cron|crond|docker|netbird|netfilter-persistent|qemu-guest-agent|ssh|sshd|systemd-timesyncd)[.]service$
 # Do not inherit distribution defaults that hide /mnt (including SMB mounts).
 monitoring_agent_filesystem_mount_points_exclude: >-
   ^/(dev|proc|run/credentials/.+|sys|var/lib/docker/.+|var/lib/containerd/.+|var/lib/containers/storage/.+)($|/)

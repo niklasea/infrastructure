@@ -79,7 +79,7 @@ groups:
       - alert: HostSystemdUnitFailed
         expr: >-
           node_systemd_unit_state{job="node",state="failed",
-          name=~"^(containerd|cron|crond|docker|haproxy|k3s|k3s-agent|netbird|netfilter-persistent|qemu-guest-agent|ssh|sshd|systemd-timesyncd)[.]service$"}==1
+          name=~"^(containerd|cron|crond|docker|netbird|netfilter-persistent|qemu-guest-agent|ssh|sshd|systemd-timesyncd)[.]service$"} == 1
         for: 5m
         labels:
           severity: critical
