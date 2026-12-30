@@ -58,5 +58,4 @@
     regexp: '(\/\/)?Unattended-Upgrade::Automatic-Reboot '
     line: >-
       Unattended-Upgrade::Automatic-Reboot
-      "{{ common_unattended_automatic_reboot | bool
-      | ternary("true", "false") }}";
+      "{{ common_unattended_automatic_reboot | lower }}";

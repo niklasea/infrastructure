@@ -1,0 +1,9 @@
+---
+firewall_rules:
+  - port: '8080'
+    proto: tcp
+    comment: Remote control
+firewall_rules_ipv6:
+  - port: '8080'
+    proto: tcp
+    comment: Remote control
