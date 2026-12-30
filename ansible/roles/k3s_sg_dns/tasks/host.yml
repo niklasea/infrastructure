@@ -1,0 +1,77 @@
+---
+- name: Read SG NetBird interface IPv4 address
+  ansible.builtin.command:
+    argv:
+      - ip
+      - -4
+      - -j
+      - addr
+      - show
+      - dev
+      - wt0
+  register: k3s_sg_dns_netbird_addr_result
+  changed_when: false
+  retries: 12
+  delay: 5
+  until: >-
+    k3s_sg_dns_netbird_addr_result.rc == 0 and
+    ((k3s_sg_dns_netbird_addr_result.stdout | from_json)
+    | map(attribute='addr_info') | flatten
+    | selectattr('family', 'equalto', 'inet') | list | length) > 0
+
+- name: Record SG DNS host addresses
+  ansible.builtin.set_fact:
+    k3s_sg_dns_sg_netbird_ipv4: >-
+      {{ ((k3s_sg_dns_netbird_addr_result.stdout | from_json)
+      | map(attribute='addr_info') | flatten
+      | selectattr('family', 'equalto', 'inet')
+      | map(attribute='local') | first) }}
+    k3s_sg_dns_sg_public_ipv4: >-
+      {{ ansible_facts['default_ipv4']['address'] }}
+    cacheable: true
+
+- name: Verify SG NetBird IPv4 is in the CGNAT range
+  ansible.builtin.assert:
+    that:
+      - >-
+        k3s_sg_dns_sg_netbird_ipv4 is
+        ansible.utils.in_network('100.64.0.0/10')
+    fail_msg: >-
+      Expected SG wt0 IPv4 {{ k3s_sg_dns_sg_netbird_ipv4 }} to be inside
+      the NetBird CGNAT range 100.64.0.0/10.
+    quiet: true
+
+- name: Install SG DNS host packages
+  become: true
+  ansible.builtin.package:
+    name:
+      - kmod
+    state: present
+  tags:
+    - k3s_sg_dns_package
+
+- name: Create SG DNS module-load directory
+  become: true
+  ansible.builtin.file:
+    path: "{{ k3s_sg_dns_modules_load_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Persist SG DNS WireGuard kernel module
+  become: true
+  ansible.builtin.copy:
+    content: "wireguard\n"
+    dest: "{{ k3s_sg_dns_modules_load_dir }}/wireguard.conf"
+    owner: root
+    group: root
+    mode: '0644'
+
+- name: Load SG DNS WireGuard kernel module
+  become: true
+  community.general.modprobe:
+    name: wireguard
+    state: present
+  tags:
+    - k3s_sg_dns_modprobe

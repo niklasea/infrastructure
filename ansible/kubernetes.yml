@@ -123,6 +123,7 @@
     - name: Configure K3s node firewall
       ansible.builtin.import_role:
         name: firewall
+      tags: [k3s, sg_dns]
 
     - name: Prepare K3s prerequisites
       ansible.builtin.import_role:
@@ -230,6 +231,32 @@
         name: k3s_addons
       run_once: true
       tags: [k3s, k3s_addons]
+
+- name: Prepare SG DNS host
+  hosts: k3s_agent
+  gather_facts: true
+  become: true
+  tags: [k3s, sg_dns]
+  tasks:
+    - name: Prepare SG DNS host
+      ansible.builtin.import_role:
+        name: k3s_sg_dns
+        tasks_from: host.yml
+      when: k3s_node_site == 'sg'
+      tags: [k3s, sg_dns]
+
+- name: Deploy SG DNS workload
+  hosts: k3s_server
+  gather_facts: true
+  become: true
+  tags: [k3s, sg_dns]
+  tasks:
+    - name: Manage SG DNS workload  # noqa: run-once[task]
+      ansible.builtin.import_role:
+        name: k3s_sg_dns
+        tasks_from: workload.yml
+      run_once: true
+      tags: [k3s, sg_dns]
 
 - name: Configure private ingress proxy
   hosts: k3s_internal_ingress

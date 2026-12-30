@@ -1,0 +1,11 @@
+[Interface]
+Address = {{ vpn_network_ipv4['dns_tunnel_network'] | ansible.utils.ipaddr('1') | ansible.utils.ipaddr('address') }}/32
+PrivateKey = {{ vault_wireguard.singapore_server.private }}
+ListenPort = {{ k3s_sg_dns_wireguard_listenport }}
+FwMark = off
+
+[Peer]
+PublicKey = {{ k3s_sg_dns_wireguard_peers['AsusSingaporeDns']['PublicKey'] }}
+PresharedKey = {{ k3s_sg_dns_wireguard_peers['AsusSingaporeDns']['PresharedKey'] }}
+AllowedIPs = {{ vpn_network_ipv4['dns_tunnel_network'] | ansible.utils.ipaddr('2') | ansible.utils.ipaddr('address') }}/32
+PersistentKeepalive = 25

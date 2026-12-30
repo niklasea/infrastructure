@@ -116,13 +116,17 @@ vyos_nat_destination_rules:
   - description: 'Port forward HTTP'
     destination port: '80'
     inbound-interface: "{{ vyos_wan_interface }}"
-    protocol: 'tcp_udp'
-    translation address: "{{ infrastructure_hosts['public-docker']['ipv4_address'] }}"
+    protocol: 'tcp'
+    translation port: '30080'
+    translation address: >-
+      {{ infrastructure_hosts['kubernetes-public']['ipv4_address'] }}
   - description: 'Port forward HTTPS'
     destination port: '443'
     inbound-interface: "{{ vyos_wan_interface }}"
-    protocol: 'tcp_udp'
-    translation address: "{{ infrastructure_hosts['public-docker']['ipv4_address'] }}"
+    protocol: 'tcp'
+    translation port: '30443'
+    translation address: >-
+      {{ infrastructure_hosts['kubernetes-public']['ipv4_address'] }}
   - description: 'Port forward WireGuard'
     destination port: '51819'
     inbound-interface: "{{ vyos_wan_interface }}"
