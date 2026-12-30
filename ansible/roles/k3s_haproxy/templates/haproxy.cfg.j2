@@ -1,0 +1,14 @@
+global
+  user haproxy
+  group haproxy
+
+defaults
+  mode tcp
+  timeout connect 5s
+  timeout client 1h
+  timeout server 1h
+  timeout check 5s
+
+listen private-ingress
+  bind {{ k3s_haproxy_netbird_ipv4 }}:443
+  server private-traefik {{ k3s_haproxy_cluster_ip }}:8443 check inter 5s fall 3 rise 2

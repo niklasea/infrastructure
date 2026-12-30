@@ -1,0 +1,63 @@
+---
+- name: Read existing node NetBird IPv4 fact
+  ansible.builtin.set_fact:
+    k3s_haproxy_netbird_ipv4: "{{ netbird_ipv4 }}"
+  when: netbird_ipv4 is defined
+
+- name: Read NetBird interface IPv4 address
+  become: true
+  ansible.builtin.command:
+    argv:
+      - ip
+      - -4
+      - -j
+      - addr
+      - show
+      - dev
+      - wt0
+  register: k3s_haproxy_wt0
+  changed_when: false
+  retries: 12
+  delay: 5
+  until: >-
+    k3s_haproxy_wt0.rc == 0 and
+    ((k3s_haproxy_wt0.stdout | from_json)
+    | map(attribute='addr_info') | flatten
+    | selectattr('family', 'equalto', 'inet') | list | length) > 0
+  when: netbird_ipv4 is undefined
+
+- name: Record NetBird interface IPv4 address
+  ansible.builtin.set_fact:
+    k3s_haproxy_netbird_ipv4: >-
+      {{ ((k3s_haproxy_wt0.stdout | from_json)
+      | map(attribute='addr_info') | flatten
+      | selectattr('family', 'equalto', 'inet')
+      | map(attribute='local') | first) }}
+  when: netbird_ipv4 is undefined
+
+- name: Read private Traefik Service ClusterIP
+  become: true
+  ansible.builtin.command:
+    argv:
+      - k3s
+      - kubectl
+      - -n
+      - traefik-internal
+      - get
+      - svc
+      - traefik-internal
+      - -o
+      - jsonpath={.spec.clusterIP}
+  delegate_to: "{{ groups['k3s_server'][0] }}"
+  register: k3s_haproxy_service
+  changed_when: false
+  retries: "{{ k3s_haproxy_service_retries }}"
+  delay: "{{ k3s_haproxy_service_delay }}"
+  until: >-
+    k3s_haproxy_service.rc == 0 and
+    (k3s_haproxy_service.stdout is
+    match('^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$'))
+
+- name: Record private Traefik Service ClusterIP
+  ansible.builtin.set_fact:
+    k3s_haproxy_cluster_ip: "{{ k3s_haproxy_service.stdout }}"

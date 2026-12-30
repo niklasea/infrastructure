@@ -137,3 +137,6 @@
         name: firewall
     - ansible.builtin.import_role:
         name: wireguard
+
+- name: Configure Kubernetes cluster
+  ansible.builtin.import_playbook: kubernetes.yml

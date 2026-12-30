@@ -1,0 +1,15 @@
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: internal-tls
+  namespace: traefik-internal
+spec:
+  secretName: internal-tls
+  issuerRef:
+    name: letsencrypt-cloudflare
+    kind: ClusterIssuer
+  dnsNames:
+{% for name in k3s_private_dns_names %}
+    - {{ name | to_json }}
+{% endfor %}

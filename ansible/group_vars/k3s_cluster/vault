@@ -1,0 +1,6 @@
+---
+# PLACEHOLDER VALUES ONLY — replace with real values and encrypt with
+# ansible-vault before merging. Documented in the K3s cluster pull request
+# body under Pre-merge.
+vault_k3s_token: "REPLACE_ME_K3S_TOKEN"
+vault_k3s_netbird_setup_key: "REPLACE_ME_K3S_NETBIRD_SETUP_KEY"

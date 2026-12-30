@@ -1,0 +1,147 @@
+---
+common_unattended_automatic_reboot: false
+
+k3s_version: "v1.37.4+k3s1"  # re-checked latest stable
+api_port: 6443
+# PLACEHOLDER: confirm private API FQDN and admin resolution
+api_endpoint: "k3s-api.overlay.{{ home_domain }}"
+server_group: k3s_server
+agent_group: k3s_agent
+manage_firewall: false
+k3s_server_config_mode: "0600"
+user_kubectl: false
+kubeconfig: "{{ lookup('env', 'HOME') }}/.kube/config-k3s"
+extra_server_args: ""
+extra_agent_args: ""
+
+k3s_node_site: dk
+k3s_cluster_cidr: "172.22.0.0/16"
+k3s_service_cidr: "172.23.0.0/16"
+k3s_cluster_dns: "172.23.0.10"
+
+netbird_peer_dns_fallback_servers:
+  - 1.1.1.1
+  - 1.0.0.1
+
+# NetBird mark base chosen so its forward mark survives K3s NetworkPolicy
+# mark updates
+netbird_peer_fwmark_base: "0x40020000"
+
+server_config_yaml: |
+  node-ip: "{{ netbird_ipv4 }}"
+  advertise-address: "{{ netbird_ipv4 }}"
+  flannel-iface: wt0
+  cluster-cidr: "{{ k3s_cluster_cidr }}"
+  service-cidr: "{{ k3s_service_cidr }}"
+  cluster-dns: "{{ k3s_cluster_dns }}"
+  disable:
+    - servicelb
+  tls-san:
+    - "{{ api_endpoint }}"
+    - "{{ netbird_ipv4 }}"
+
+agent_config_yaml: |
+  node-ip: "{{ netbird_ipv4 }}"
+  flannel-iface: wt0
+
+k3s_extra_firewall_rules: "{{ [] }}"
+firewall_rules: >-
+  {{ k3s_firewall_rules + k3s_extra_firewall_rules }}
+k3s_firewall_rules:
+  - chain: FORWARD
+    rule: ACCEPT
+    ctstate: [ESTABLISHED, RELATED]
+    action: append
+    comment: Established and related forwarded traffic
+  - chain: FORWARD
+    rule: ACCEPT
+    src: "{{ k3s_cluster_cidr }}"
+    action: append
+    comment: Pod network forwarded traffic
+  - chain: FORWARD
+    rule: ACCEPT
+    dest: "{{ k3s_cluster_cidr }}"
+    proto: tcp
+    port: 8000
+    action: append
+    comment: Traefik HTTP port
+  - chain: FORWARD
+    rule: ACCEPT
+    dest: "{{ k3s_cluster_cidr }}"
+    proto: tcp
+    port: 8443
+    action: append
+    comment: Traefik HTTPS port
+  - chain: INPUT
+    rule: ACCEPT
+    src: "{{ k3s_cluster_cidr }}"
+    proto: tcp
+    port: 10250
+    action: append
+    comment: Local pods to kubelet
+  - chain: INPUT
+    rule: ACCEPT
+    src: "{{ k3s_cluster_cidr }}"
+    proto: tcp
+    port: 6443
+    action: append
+    comment: Local pods to API server
+  - chain: INPUT
+    rule: ACCEPT
+    src: "100.64.0.0/10"
+    proto: tcp
+    port: 6443
+    action: append
+    comment: NetBird peers to K3s API server
+  - chain: INPUT
+    rule: ACCEPT
+    src: "100.64.0.0/10"
+    proto: tcp
+    port: 10250
+    action: append
+    comment: NetBird peers to kubelet
+  - chain: INPUT
+    rule: ACCEPT
+    src: "100.64.0.0/10"
+    proto: udp
+    port: 8472
+    action: append
+    comment: NetBird peers Flannel VXLAN
+  - chain: INPUT
+    rule: ACCEPT
+    src: "100.64.0.0/10"
+    proto: tcp
+    port: 443
+    action: append
+    comment: NetBird peers to ingress HTTPS
+
+k3s_cert_manager_version: "v1.22.0"
+# PLACEHOLDER: confirm zone_key is a scoped API token with DNS:Edit and
+# Zone:Read on target zones, or switch to a dedicated vault token
+k3s_cloudflare_api_token: "{{ vault_cloudflare.zone_key }}"
+# PLACEHOLDER: confirm ACME contact email
+k3s_acme_email: "{{ vault_notification_email }}"
+# Set true only to validate certificates against the staging endpoint.
+k3s_acme_staging: false
+# PLACEHOLDER: confirm public wildcard/domain SANs
+k3s_public_dns_names:
+  - '*.{{ home_domain }}'
+  - '{{ home_domain }}'
+# PLACEHOLDER: confirm private wildcard/domain SANs
+k3s_private_dns_names:
+  - '*.overlay.{{ home_domain }}'
+
+k3s_traefik_internal_chart_version: "43.2.0"
+k3s_traefik_internal_image_tag: "v3.8.1"
+k3s_public_traefik_replicas: 1
+k3s_internal_traefik_replicas: 1
+
+k3s_backup_dir: "/var/lib/k3s-backups"
+# PLACEHOLDER: optional off-host backup directory path; local backups are
+# always written to k3s_backup_dir
+k3s_backup_offsite_dir: ""
+k3s_backup_retention_days: 7
+k3s_backup_cron_hour: "3"
+k3s_backup_cron_minute: "17"
+k3s_backup_state_db: "/var/lib/rancher/k3s/server/db/state.db"
+k3s_backup_token_file: "/var/lib/rancher/k3s/server/token"

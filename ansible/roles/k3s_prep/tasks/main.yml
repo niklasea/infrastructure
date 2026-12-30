@@ -1,0 +1,191 @@
+---
+- name: Read IPv4 routes
+  become: true
+  ansible.builtin.command:
+    argv:
+      - ip
+      - -4
+      - -j
+      - route
+      - show
+  register: k3s_prep_routes
+  changed_when: false
+
+# K3s creates pod CIDR routes on its CNI and VXLAN interfaces after install;
+# skip only those so the preflight stays valid on reruns.
+- name: Compute routes overlapping cluster CIDRs
+  ansible.builtin.set_fact:
+    k3s_prep_route_overlaps_data: >-
+      {%- set ns = namespace(hits=[]) -%}
+      {%- for r in (k3s_prep_routes.stdout | from_json) -%}
+      {%- if r.dst is defined and r.dst != 'default' and
+          r.get('dev') not in ['cni0', 'flannel.1'] and
+          (r.dst is ansible.utils.in_network(k3s_cluster_cidr) or
+           k3s_cluster_cidr is ansible.utils.in_network(r.dst) or
+           r.dst is ansible.utils.in_network(k3s_service_cidr) or
+           k3s_service_cidr is ansible.utils.in_network(r.dst)) -%}
+      {%- set _ = ns.hits.append(r.dst) -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ ns.hits | to_json }}
+
+- name: Record routes overlapping cluster CIDRs
+  ansible.builtin.set_fact:
+    k3s_prep_route_overlaps: "{{ k3s_prep_route_overlaps_data | from_json }}"
+
+- name: Assert no existing routes overlap cluster CIDRs
+  ansible.builtin.assert:
+    that:
+      - k3s_prep_route_overlaps | length == 0
+    fail_msg: >-
+      Existing routes overlap the K3s cluster or service CIDR:
+      {{ k3s_prep_route_overlaps | join(', ') }}
+    quiet: true
+
+- name: Read first server NetBird IPv4 address  # noqa: run-once[task]
+  become: true
+  ansible.builtin.command:
+    argv:
+      - ip
+      - -4
+      - -j
+      - addr
+      - show
+      - dev
+      - wt0
+  delegate_to: "{{ groups[server_group][0] }}"
+  register: k3s_prep_server_netbird_addr
+  changed_when: false
+  run_once: true
+  retries: 12
+  delay: 5
+  until: >-
+    k3s_prep_server_netbird_addr.rc == 0 and
+    ((k3s_prep_server_netbird_addr.stdout | from_json)
+    | map(attribute='addr_info') | flatten
+    | selectattr('family', 'equalto', 'inet') | list | length) > 0
+
+- name: Record K3s API endpoint NetBird address
+  ansible.builtin.set_fact:
+    k3s_prep_api_address: >-
+      {{ ((k3s_prep_server_netbird_addr.stdout | from_json)
+      | map(attribute='addr_info') | flatten
+      | selectattr('family', 'equalto', 'inet')
+      | map(attribute='local') | first) }}
+
+- name: Map K3s API endpoint to first server NetBird address
+  become: true
+  ansible.builtin.lineinfile:
+    path: "{{ k3s_prep_etc_hosts_path }}"
+    regexp: '^[^#\s]\S*\s+(.*\s+)?{{ api_endpoint | regex_escape }}(\s|$)'
+    line: >-
+      {{ k3s_prep_api_address }}
+      {{ api_endpoint }}
+    state: present
+
+- name: Read active swap devices
+  ansible.builtin.command:
+    argv:
+      - cat
+      - /proc/swaps
+  register: k3s_prep_swaps
+  changed_when: false
+
+- name: Disable active swap
+  become: true
+  ansible.builtin.command:
+    argv:
+      - swapoff
+      - -a
+  when: >-
+    k3s_prep_swaps.stdout_lines[1:]
+    | reject('match', '^\s*$') | list | length > 0
+
+- name: Disable swap entries in fstab
+  become: true
+  ansible.builtin.replace:
+    path: /etc/fstab
+    regexp: '^([^#\s][^\s]*\s+[^\s]+\s+swap\s+[^\n]*)$'
+    replace: '# \1'
+
+- name: Install K3s host packages
+  become: true
+  ansible.builtin.package:
+    name:
+      - kmod
+      - sqlite3
+    state: present
+
+- name: Persist K3s kernel modules
+  become: true
+  ansible.builtin.copy:
+    content: |
+      {% for module in k3s_prep_kernel_modules %}{{ module }}
+      {% endfor %}
+    dest: /etc/modules-load.d/k3s.conf
+    owner: root
+    group: root
+    mode: '0644'
+
+- name: Load K3s kernel modules
+  become: true
+  community.general.modprobe:
+    name: "{{ item }}"
+    state: present
+  loop: "{{ k3s_prep_kernel_modules }}"
+
+- name: Enable bridge netfilter sysctl
+  become: true
+  ansible.posix.sysctl:
+    name: net.bridge.bridge-nf-call-iptables
+    value: '1'
+    sysctl_file: /etc/sysctl.d/99-k3s-bridge.conf
+    sysctl_set: true
+    reload: true
+    state: present
+
+- name: Determine K3s systemd units on this host
+  ansible.builtin.set_fact:
+    k3s_prep_units: >-
+      {{ (['k3s'] if inventory_hostname in groups[server_group] else [])
+      + (['k3s-agent'] if inventory_hostname in groups[agent_group] else []) }}
+
+- name: Create K3s systemd drop-in directories
+  become: true
+  ansible.builtin.file:
+    path: "/etc/systemd/system/{{ item }}.service.d"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+  loop: "{{ k3s_prep_units }}"
+
+- name: Render K3s systemd drop-ins and NetBird wait script
+  become: true
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - src: netbird-dropin.conf.j2
+      dest: /etc/systemd/system/k3s.service.d/10-netbird.conf
+      mode: '0644'
+      unit: k3s
+    - src: netbird-dropin.conf.j2
+      dest: /etc/systemd/system/k3s-agent.service.d/10-netbird.conf
+      mode: '0644'
+      unit: k3s-agent
+    - src: k3s-wait-wt0.sh.j2
+      dest: /usr/local/sbin/k3s-wait-wt0
+      mode: '0755'
+  loop_control:
+    label: "{{ item.dest }}"
+  when: item.unit is not defined or item.unit in k3s_prep_units
+  no_log: "{{ item.no_log | default(false) }}"
+
+- name: Reload systemd units after drop-in changes
+  become: true
+  ansible.builtin.systemd_service:
+    daemon_reload: true

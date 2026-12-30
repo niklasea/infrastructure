@@ -1,0 +1,8 @@
+[Unit]
+After=netbird.service netfilter-persistent.service
+Wants=netbird.service
+PartOf=netbird.service
+
+[Service]
+ExecStartPre=/usr/local/sbin/k3s-wait-wt0 {{ netbird_ipv4 }}
+TimeoutStartSec=180

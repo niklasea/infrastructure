@@ -10,3 +10,19 @@ ungrouped:
     internal-docker:
       ansible_host: "{{ infrastructure_hosts['internal-docker']['ipv4_address'] }}"
     localhost:
+k3s_server:
+  hosts:
+    kubernetes-public: { }
+k3s_agent:
+  hosts:
+    kubernetes-sin: { }
+k3s_cluster:
+  children:
+    k3s_server: { }
+    k3s_agent: { }
+k3s_public_ingress:
+  hosts:
+    kubernetes-public: { }
+k3s_internal_ingress:
+  hosts:
+    kubernetes-public: { }

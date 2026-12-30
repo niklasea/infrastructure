@@ -1,0 +1,51 @@
+---
+k3s_addons_manifests:
+  - src: 00-namespaces.yaml.j2
+    file: 00-namespaces.yaml
+    mode: '0644'
+    stage: 1
+  - src: 05-helmchart-cert-manager.yaml.j2
+    file: 05-helmchart-cert-manager.yaml
+    mode: '0644'
+    stage: 1
+  - src: 06-helmchartconfig-public-traefik.yaml.j2
+    file: 06-helmchartconfig-public-traefik.yaml
+    mode: '0644'
+    stage: 1
+  - src: 07-helmchart-traefik-internal.yaml.j2
+    file: 07-helmchart-traefik-internal.yaml
+    mode: '0644'
+    stage: 1
+  - src: 08-storageclass-local-path-retain.yaml.j2
+    file: 08-storageclass-local-path-retain.yaml
+    mode: '0644'
+    stage: 1
+  - src: 10-cloudflare-api-token-secret.yaml.j2
+    file: 10-cloudflare-api-token-secret.yaml
+    mode: '0600'
+    no_log: true
+    stage: 2
+  - src: 11-clusterissuer-letsencrypt-cloudflare.yaml.j2
+    file: 11-clusterissuer-letsencrypt-cloudflare.yaml
+    mode: '0644'
+    stage: 2
+  - src: 12-gateway-public.yaml.j2
+    file: 12-gateway-public.yaml
+    mode: '0644'
+    stage: 2
+  - src: 13-certificate-public.yaml.j2
+    file: 13-certificate-public.yaml
+    mode: '0644'
+    stage: 2
+  - src: 14-httproute-http-redirect.yaml.j2
+    file: 14-httproute-http-redirect.yaml
+    mode: '0644'
+    stage: 2
+  - src: 15-gateway-internal.yaml.j2
+    file: 15-gateway-internal.yaml
+    mode: '0644'
+    stage: 2
+  - src: 16-certificate-internal.yaml.j2
+    file: 16-certificate-internal.yaml
+    mode: '0644'
+    stage: 2

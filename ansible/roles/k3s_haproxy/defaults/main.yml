@@ -1,0 +1,3 @@
+---
+k3s_haproxy_service_retries: 30
+k3s_haproxy_service_delay: 10
