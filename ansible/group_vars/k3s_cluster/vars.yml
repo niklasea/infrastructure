@@ -1,5 +1,5 @@
 ---
-common_unattended_automatic_reboot: "false"
+common_unattended_automatic_reboot: false
 
 k3s_version: "v1.37.4+k3s1"  # re-checked latest stable
 api_port: 6443
