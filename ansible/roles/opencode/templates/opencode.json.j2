@@ -493,7 +493,34 @@
     },
     "general": {
       "model": "{{ opencode_implementer_model }}#{{ opencode_implementer_effort }}",
-      "steps": 250
+      "steps": 250,
+      "permissions": [
+        {
+          "action": "external_directory",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "external_directory",
+          "resource": "{{ opencode_container_workspace }}/*",
+          "effect": "allow"
+        },
+        {
+          "action": "external_directory",
+          "resource": "/tmp/*",
+          "effect": "allow"
+        },
+        {
+          "action": "external_directory",
+          "resource": "{{ opencode_container_home }}/.config/opencode/skills/*",
+          "effect": "allow"
+        },
+        {
+          "action": "external_directory",
+          "resource": "/usr/local/share/opencode/skills/*",
+          "effect": "allow"
+        }
+      ]
     },
     "explore": {
       "model": "{{ opencode_implementer_model }}#{{ opencode_explore_effort }}",
@@ -529,23 +556,119 @@
         {
           "action": "external_directory",
           "resource": "*",
-          "effect": "ask"
+          "effect": "deny"
+        },
+        {
+          "action": "external_directory",
+          "resource": "{{ opencode_container_workspace }}/*",
+          "effect": "allow"
+        },
+        {
+          "action": "external_directory",
+          "resource": "/tmp/*",
+          "effect": "allow"
         },
         {
           "action": "external_directory",
           "resource": "{{ opencode_container_home }}/.config/opencode/skills/*",
           "effect": "allow"
+        },
+        {
+          "action": "external_directory",
+          "resource": "/usr/local/share/opencode/skills/*",
+          "effect": "allow"
         }
       ]
     },
     "review-lane": {
-      "model": "{{ opencode_review_lane_model }}#{{ opencode_review_lane_effort }}"
+      "model": "{{ opencode_review_lane_model }}#{{ opencode_review_lane_effort }}",
+      "permissions": [
+        {
+          "action": "external_directory",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "external_directory",
+          "resource": "{{ opencode_container_workspace }}/*",
+          "effect": "allow"
+        },
+        {
+          "action": "external_directory",
+          "resource": "/tmp/*",
+          "effect": "allow"
+        },
+        {
+          "action": "external_directory",
+          "resource": "{{ opencode_container_home }}/.config/opencode/skills/*",
+          "effect": "allow"
+        },
+        {
+          "action": "external_directory",
+          "resource": "/usr/local/share/opencode/skills/*",
+          "effect": "allow"
+        }
+      ]
     },
     "review-refuter": {
-      "model": "{{ opencode_review_lane_model }}#{{ opencode_review_lane_effort }}"
+      "model": "{{ opencode_review_lane_model }}#{{ opencode_review_lane_effort }}",
+      "permissions": [
+        {
+          "action": "external_directory",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "external_directory",
+          "resource": "{{ opencode_container_workspace }}/*",
+          "effect": "allow"
+        },
+        {
+          "action": "external_directory",
+          "resource": "/tmp/*",
+          "effect": "allow"
+        },
+        {
+          "action": "external_directory",
+          "resource": "{{ opencode_container_home }}/.config/opencode/skills/*",
+          "effect": "allow"
+        },
+        {
+          "action": "external_directory",
+          "resource": "/usr/local/share/opencode/skills/*",
+          "effect": "allow"
+        }
+      ]
     },
     "review-fixer": {
-      "model": "{{ opencode_implementer_model }}#{{ opencode_implementer_effort }}"
+      "model": "{{ opencode_implementer_model }}#{{ opencode_implementer_effort }}",
+      "permissions": [
+        {
+          "action": "external_directory",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "external_directory",
+          "resource": "{{ opencode_container_workspace }}/*",
+          "effect": "allow"
+        },
+        {
+          "action": "external_directory",
+          "resource": "/tmp/*",
+          "effect": "allow"
+        },
+        {
+          "action": "external_directory",
+          "resource": "{{ opencode_container_home }}/.config/opencode/skills/*",
+          "effect": "allow"
+        },
+        {
+          "action": "external_directory",
+          "resource": "/usr/local/share/opencode/skills/*",
+          "effect": "allow"
+        }
+      ]
     }
   },
   "permissions": [
