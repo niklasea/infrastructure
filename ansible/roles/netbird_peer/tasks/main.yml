@@ -92,6 +92,49 @@
     mode: "{{ _netbird_peer_profile.stat.mode }}"
   no_log: true
 
+- name: Create the NetBird systemd drop-in directory
+  become: true
+  when: netbird_peer_fwmark_base | length > 0
+  ansible.builtin.file:
+    path: /etc/systemd/system/netbird.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+# Moving NetBird's fwmark range avoids packet-mark bit collisions with
+# NetworkPolicy and NAT masquerade bits.
+- name: Configure the NetBird fwmark base systemd drop-in
+  become: true
+  when: netbird_peer_fwmark_base | length > 0
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/netbird.service.d/10-fwmark-base.conf
+    content: |
+      [Service]
+      Environment=NB_FWMARK_BASE={{ netbird_peer_fwmark_base }}
+    owner: root
+    group: root
+    mode: '0644'
+  register: _netbird_peer_fwmark_dropin
+
+- name: Remove the NetBird fwmark base systemd drop-in
+  become: true
+  when: netbird_peer_fwmark_base | length == 0
+  ansible.builtin.file:
+    path: /etc/systemd/system/netbird.service.d/10-fwmark-base.conf
+    state: absent
+  register: _netbird_peer_fwmark_dropin_removed
+
+- name: Restart NetBird after the fwmark drop-in changes
+  become: true
+  when: >-
+    _netbird_peer_fwmark_dropin is changed or
+    _netbird_peer_fwmark_dropin_removed is changed
+  ansible.builtin.systemd_service:
+    name: netbird
+    state: restarted
+    daemon_reload: true
+
 - name: Start Netbird
   become: true
   ansible.builtin.command:

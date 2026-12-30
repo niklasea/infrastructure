@@ -4,14 +4,6 @@
   tasks:
     - ansible.builtin.import_role:
         name: firewall
-      vars:
-        firewall_rules:
-          - { chain: INPUT, rule: ACCEPT, port: 443, proto: tcp, comment: HTTPS }
-          - { chain: INPUT, rule: ACCEPT, port: 80, proto: tcp, comment: HTTP }
-        firewall_rules_ipv6:
-          - { chain: INPUT, rule: ACCEPT, port: 443, proto: tcp, comment: HTTPS }
-          - { chain: INPUT, rule: ACCEPT, port: 80, proto: tcp, comment: HTTP }
-
     - ansible.builtin.import_role:
         name: inadyn
 
@@ -87,13 +79,6 @@
 
     - ansible.builtin.import_role:
         name: firewall
-      vars:
-        firewall_rules:
-          - { chain: DOCKER-USER, rule: ACCEPT, action: insert, src: "{{ dns_server_allowed_sources | join(',') }}", port: 53, proto: tcp, comment: Allow overlay and tunnel DNS requests }
-          - { chain: DOCKER-USER, rule: ACCEPT, action: insert, src: "{{ dns_server_allowed_sources | join(',') }}", port: 53, proto: udp, comment: Allow overlay and tunnel DNS requests }
-          - { chain: DOCKER-USER, rule: DROP, port: 53, proto: tcp, comment: Drop external DNS requests }
-          - { chain: DOCKER-USER, rule: DROP, port: 53, proto: udp, comment: Drop external DNS requests }
-
     - ansible.builtin.import_role:
         name: dns_server
 

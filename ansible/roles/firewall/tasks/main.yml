@@ -8,60 +8,26 @@
     fail_msg: "Only filter-table rules are persisted; other tables would vanish on reboot."
     quiet: true
   loop: "{{ firewall_rules_all + firewall_rules_ipv6_all }}"
-  tags: firewall_reset_all
+  tags:
+    - firewall_reset_all
+    - firewall_rules_live
 
 - name: (Debian) Gather service facts
   become: true
   ansible.builtin.service_facts:
   tags: firewall_reset_all
 
-- name: (Debian) Check for live IPv4 DOCKER-USER chain
-  become: true
-  ansible.builtin.command:
-    argv:
-      - iptables
-      - -w
-      - '5'
-      - -t
-      - filter
-      - -S
-      - DOCKER-USER
-  register: firewall_iptables_docker_user_check
-  changed_when: false
-  failed_when: false
-  check_mode: false
-  tags: firewall_reset_all
-
-- name: (Debian) Check for live IPv6 DOCKER-USER chain
-  become: true
-  ansible.builtin.command:
-    argv:
-      - ip6tables
-      - -w
-      - '5'
-      - -t
-      - filter
-      - -S
-      - DOCKER-USER
-  register: firewall_ip6tables_docker_user_check
-  changed_when: false
-  failed_when: false
-  check_mode: false
-  tags: firewall_reset_all
-
-- name: (Debian) Record DOCKER-USER chain availability
-  ansible.builtin.set_fact:
-    firewall_docker_user_ipv4_present: "{{ firewall_iptables_docker_user_check.rc == 0 }}"
-    firewall_docker_user_ipv6_present: "{{ firewall_ip6tables_docker_user_check.rc == 0 }}"
-  tags: firewall_reset_all
-
 - name: Configure chosen IPv4 firewall
   ansible.builtin.include_tasks: iptables.yml
-  tags: firewall_reset_all
+  tags:
+    - firewall_reset_all
+    - firewall_rules_live
 
 - name: Configure chosen IPv6 firewall
   ansible.builtin.include_tasks: ip6tables.yml
-  tags: firewall_reset_all
+  tags:
+    - firewall_reset_all
+    - firewall_rules_live
 
 # netfilter-persistent restores (and replaces) the filter table at boot, so it
 # must finish before services that insert their own rules at startup.
@@ -71,7 +37,9 @@
     path: /etc/systemd/system/netfilter-persistent.service.d
     state: directory
     mode: '0755'
-  when: "'netfilter-persistent.service' in ansible_facts.services"
+  when: >-
+    'netfilter-persistent.service' in
+    (ansible_facts.services | default({}))
   tags: firewall_reset_all
 
 - name: (Debian) Order netfilter-persistent before network services
@@ -82,7 +50,9 @@
     content: |
       [Unit]
       Before=netbird.service docker.service k3s.service k3s-agent.service
-  when: "'netfilter-persistent.service' in ansible_facts.services"
+  when: >-
+    'netfilter-persistent.service' in
+    (ansible_facts.services | default({}))
   register: firewall_netfilter_ordering
   tags: firewall_reset_all
 
@@ -92,9 +62,96 @@
     name: netfilter-persistent
     enabled: true
     daemon_reload: "{{ firewall_netfilter_ordering is changed }}"
-  when: "'netfilter-persistent.service' in ansible_facts.services"
+  when: >-
+    'netfilter-persistent.service' in
+    (ansible_facts.services | default({}))
   tags: firewall_reset_all
 
-# - name: OS-specific configuration
-#   ansible.builtin.include_tasks: "{{ ansible_facts['os_family'] }}.yml"
-#   tags: firewall_reset_all
+- name: (Debian) Create rules staging directory
+  become: true
+  ansible.builtin.file:
+    path: "{{ firewall_staging_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0700'
+  when: ansible_facts['os_family'] == 'Debian'
+  tags: firewall_reset_all
+
+- name: (Debian) Render IPv4 and IPv6 filter rules
+  become: true
+  ansible.builtin.template:
+    src: rules.j2
+    dest: "{{ firewall_staging_dir }}/{{ item.target }}"
+    owner: root
+    group: root
+    mode: '0600'
+  loop:
+    - target: rules.v4
+      rules: "{{ firewall_rules_all }}"
+      policies: "{{ firewall_policies }}"
+      icmp_flag: --icmp-type
+    - target: rules.v6
+      rules: "{{ firewall_rules_ipv6_all }}"
+      policies: "{{ firewall_policies }}"
+      icmp_flag: --icmpv6-type
+  loop_control:
+    label: "{{ item.target }}"
+  vars:
+    firewall_file:
+      rules: "{{ item.rules }}"
+      policies: "{{ item.policies }}"
+      icmp_flag: "{{ item.icmp_flag }}"
+  check_mode: false
+  when: ansible_facts['os_family'] == 'Debian'
+  tags: firewall_reset_all
+
+# Validate before replacing boot rules so a bad render never reaches /etc.
+- name: (Debian) Validate rendered IPv4 and IPv6 filter rules
+  become: true
+  ansible.builtin.command:
+    argv:
+      - "{{ item.restore_cmd }}"
+      - -w
+      - '5'
+      - --test
+      - "{{ firewall_staging_dir }}/{{ item.target }}"
+  loop:
+    - target: rules.v4
+      restore_cmd: iptables-restore
+    - target: rules.v6
+      restore_cmd: ip6tables-restore
+  loop_control:
+    label: "{{ item.target }}"
+  changed_when: false
+  check_mode: false
+  when: ansible_facts['os_family'] == 'Debian'
+  tags: firewall_reset_all
+
+- name: (Debian) Create iptables rules directory
+  become: true
+  ansible.builtin.file:
+    path: "{{ firewall_persist_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+  when: ansible_facts['os_family'] == 'Debian'
+  tags: firewall_reset_all
+
+- name: (Debian) Install validated IPv4 and IPv6 filter rules
+  become: true
+  ansible.builtin.copy:
+    src: "{{ firewall_staging_dir }}/{{ item.target }}"
+    dest: "{{ firewall_persist_dir }}/{{ item.target }}"
+    remote_src: true
+    owner: root
+    group: root
+    mode: '0644'
+  loop:
+    - target: rules.v4
+    - target: rules.v6
+  loop_control:
+    label: "{{ item.target }}"
+  when: ansible_facts['os_family'] == 'Debian'
+  tags: firewall_reset_all

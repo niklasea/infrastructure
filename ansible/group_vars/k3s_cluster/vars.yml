@@ -1,5 +1,5 @@
 ---
-common_unattended_automatic_reboot: "false"
+common_unattended_automatic_reboot: false
 
 k3s_version: "v1.37.4+k3s1"  # re-checked latest stable
 api_port: 6443
@@ -23,6 +23,10 @@ netbird_peer_dns_fallback_servers:
   - 1.1.1.1
   - 1.0.0.1
 
+# NetBird mark base chosen so its forward mark survives K3s NetworkPolicy
+# mark updates
+netbird_peer_fwmark_base: "0x40020000"
+
 server_config_yaml: |
   node-ip: "{{ netbird_ipv4 }}"
   advertise-address: "{{ netbird_ipv4 }}"
@@ -41,6 +45,8 @@ agent_config_yaml: |
   flannel-iface: wt0
 
 k3s_extra_firewall_rules: "{{ [] }}"
+firewall_rules: >-
+  {{ k3s_firewall_rules + k3s_extra_firewall_rules }}
 k3s_firewall_rules:
   - chain: FORWARD
     rule: ACCEPT

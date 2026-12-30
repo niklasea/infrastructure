@@ -117,6 +117,7 @@ jobs:
       - name: Install Ansible collections
         run: |
           LC_ALL="C.UTF-8" ansible-galaxy collection install --upgrade -r requirements.yml
+        continue-on-error: true
 
       - name: Create a script for the vault password
         run: |

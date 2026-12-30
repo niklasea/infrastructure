@@ -1,2 +1,2 @@
 ---
-common_unattended_automatic_reboot: "true"
+common_unattended_automatic_reboot: true

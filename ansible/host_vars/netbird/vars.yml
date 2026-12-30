@@ -30,3 +30,26 @@ inadyn_ddns_configurations:
         username: "{{ vault_home_domain }}"
         password: "{{ vault_cloudflare.zone_key }}"
         hostname: "netbird.{{ vault_home_domain }}"
+
+firewall_rules:
+  - chain: INPUT
+    rule: ACCEPT
+    port: 443
+    proto: tcp
+    comment: HTTPS
+  - chain: INPUT
+    rule: ACCEPT
+    port: 80
+    proto: tcp
+    comment: HTTP
+firewall_rules_ipv6:
+  - chain: INPUT
+    rule: ACCEPT
+    port: 443
+    proto: tcp
+    comment: HTTPS
+  - chain: INPUT
+    rule: ACCEPT
+    port: 80
+    proto: tcp
+    comment: HTTP

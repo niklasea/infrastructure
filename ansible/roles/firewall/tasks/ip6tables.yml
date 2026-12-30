@@ -1,4 +1,32 @@
 ---
+- name: Ensure IPv6 DOCKER-USER chain exists
+  become: true
+  ansible.builtin.iptables:
+    ip_version: ipv6
+    chain: DOCKER-USER
+    chain_management: true
+    state: present
+  when: >-
+    firewall_rules_ipv6_all
+    | selectattr('chain', 'defined')
+    | selectattr('chain', 'equalto', 'DOCKER-USER')
+    | list | length > 0
+
+- name: Ensure IPv6 FORWARD jumps to DOCKER-USER
+  become: true
+  ansible.builtin.iptables:
+    ip_version: ipv6
+    table: filter
+    chain: FORWARD
+    jump: DOCKER-USER
+    state: present
+    action: append
+  when: >-
+    firewall_rules_ipv6_all
+    | selectattr('chain', 'defined')
+    | selectattr('chain', 'equalto', 'DOCKER-USER')
+    | list | length > 0
+
 - name: Set IPv6 iptables rules
   become: true
   ansible.builtin.iptables:
@@ -17,26 +45,6 @@
     comment: "{{ item.comment | default(omit) }}"
     action: "{{ item.action | default(omit) }}"
   loop: "{{ firewall_rules_ipv6_all }}"
-  when: >-
-    firewall_docker_user_ipv6_present | bool or
-    not (item.chain | default('INPUT')).startswith('DOCKER')
-
-- name: Warn about skipped DOCKER-USER rules
-  ansible.builtin.debug:
-    msg: >-
-      Skipping {{ _skipped_docker_rules | length }} configured DOCKER-USER
-      firewall rule(s) because the DOCKER-USER chain is absent on this host
-      (Docker not installed or daemon not running); start Docker before
-      applying the firewall role if these rules must be active in this run.
-  vars:
-    _skipped_docker_rules: >-
-      {{ (firewall_rules_ipv6_all | default([]))
-      | selectattr('chain', 'defined')
-      | selectattr('chain', 'equalto', 'DOCKER-USER')
-      | list }}
-  when:
-    - not (firewall_docker_user_ipv6_present | bool)
-    - _skipped_docker_rules | length > 0
 
 - name: Set IPv6 iptables default policies
   become: true
@@ -44,117 +52,5 @@
     ip_version: ipv6
     chain: "{{ item.chain | default('INPUT') }}"
     policy: "{{ item.policy }}"
-  when: firewall_policies is defined
+  when: firewall_policies | length > 0
   loop: "{{ firewall_policies }}"
-
-- tags: firewall_reset_all
-  block:
-    # See iptables.yml: persist only user-managed rules, never runtime chains
-    # from Docker, Kubernetes, Flannel or NetBird.
-    - name: (Debian) Get user-managed IPv6 iptables rules
-      become: true
-      ansible.builtin.command:
-        argv:
-          - ip6tables-save
-          - -t
-          - filter
-      register: firewall_ip6tables_save
-      changed_when: false
-      check_mode: false
-
-    - name: (Debian) Filter IPv6 iptables rules for persistence
-      become: true
-      ansible.builtin.command:
-        argv:
-          - awk
-          - -v
-          - >-
-            keep_docker_user={{ firewall_docker_user_ipv6_present | bool
-            | ternary('1', '0') }}
-          - |
-            function excluded(name) {
-              if (name == "DOCKER-USER") return keep_docker_user != 1
-              return name ~ /^(DOCKER|KUBE|K3S|FLANNEL|CNI|NETBIRD)/ ||
-                name ~ /^NETAVARK/
-            }
-            function tokenize(line, toks,    n, i, c, cur, inq, esc) {
-              n = 0; cur = ""; inq = 0; esc = 0
-              for (i = 1; i <= length(line); i++) {
-                c = substr(line, i, 1)
-                if (esc) { cur = cur c; esc = 0; continue }
-                if (c == "\\" && inq) { cur = cur c; esc = 1; continue }
-                if (c == "\"") { inq = !inq; continue }
-                if (c == " " && !inq) {
-                  if (cur != "") { toks[++n] = cur; cur = "" }
-                  continue
-                }
-                cur = cur c
-              }
-              if (cur != "") toks[++n] = cur
-              return n
-            }
-            function rule_excluded(line,    n, toks, i) {
-              n = tokenize(line, toks)
-              if (n >= 2 && toks[1] == "-A" && excluded(toks[2])) return 1
-              for (i = 1; i <= n; i++) {
-                if (toks[i] == "--comment") { i++; continue }
-                if (toks[i] == "-i" || toks[i] == "--in-interface" ||
-                    toks[i] == "-o" || toks[i] == "--out-interface") {
-                  if (i + 1 <= n && toks[i + 1] == "wt0") return 1
-                  i++
-                  continue
-                }
-                if (toks[i] == "-j" || toks[i] == "--jump" ||
-                    toks[i] == "-g" || toks[i] == "--goto") {
-                  if (i + 1 <= n && excluded(toks[i + 1])) return 1
-                  i++
-                  continue
-                }
-              }
-              return 0
-            }
-            BEGIN { keep_docker_user = keep_docker_user + 0 }
-            /^#/ { next }
-            /^:/ {
-              chain = substr($1, 2)
-              if (excluded(chain)) next
-              sub(/\[[0-9]+:[0-9]+\]$/, "[0:0]")
-              print
-              next
-            }
-            /^-A / {
-              if (rule_excluded($0)) next
-              print
-              next
-            }
-            { print }
-        stdin: "{{ firewall_ip6tables_save.stdout }}"
-      register: firewall_ip6tables_filtered
-      changed_when: false
-      check_mode: false
-
-    - name: (Debian) Validate IPv6 iptables rules
-      become: true
-      ansible.builtin.command:
-        cmd: ip6tables-restore -w 5 --test
-        stdin: "{{ firewall_ip6tables_filtered.stdout }}\n"
-        stdin_add_newline: false
-      changed_when: false
-      check_mode: false
-
-    - name: (Debian) Create iptables conf dir
-      become: true
-      ansible.builtin.file:
-        path: /etc/iptables
-        state: directory
-        mode: '755'
-
-    - name: (Debian) Save IPv6 iptables rules
-      become: true
-      ansible.builtin.copy:
-        content: "{{ firewall_ip6tables_filtered.stdout }}\n"
-        dest: /etc/iptables/rules.v6
-        mode: '644'
-      # The snapshot also captures rules other services add at runtime, so their
-      # churn would otherwise report as a role change.
-      changed_when: false
