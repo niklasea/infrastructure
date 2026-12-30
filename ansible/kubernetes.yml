@@ -123,14 +123,6 @@
     - name: Configure K3s node firewall
       ansible.builtin.import_role:
         name: firewall
-      vars:
-        firewall_policies:
-          - chain: INPUT
-            policy: DROP
-          - chain: FORWARD
-            policy: DROP
-        firewall_rules: >-
-          {{ k3s_firewall_rules + k3s_extra_firewall_rules }}
 
     - name: Prepare K3s prerequisites
       ansible.builtin.import_role:

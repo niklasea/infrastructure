@@ -45,6 +45,8 @@ agent_config_yaml: |
   flannel-iface: wt0
 
 k3s_extra_firewall_rules: "{{ [] }}"
+firewall_rules: >-
+  {{ k3s_firewall_rules + k3s_extra_firewall_rules }}
 k3s_firewall_rules:
   - chain: FORWARD
     rule: ACCEPT
