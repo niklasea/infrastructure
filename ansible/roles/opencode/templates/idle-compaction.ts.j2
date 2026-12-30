@@ -37,6 +37,7 @@ type TokenUsage = {
 type ContextMessage = {
   type?: string
   tokens?: TokenUsage
+  model?: unknown
 }
 
 type PendingTimer = {
@@ -167,6 +168,18 @@ function activeContextTokens(messages: ReadonlyArray<ContextMessage>): number | 
   return undefined
 }
 
+/**
+ * Returns the model recorded on the newest assistant message, matching
+ * OpenCode's lastModel lookup for sessions without their own model.
+ */
+function latestAssistantModel(messages: ReadonlyArray<ContextMessage>): unknown {
+  for (let index = messages.length - 1; index >= 0; index--) {
+    const message = messages[index]
+    if (message.type === "assistant") return message.model
+  }
+  return undefined
+}
+
 export default Plugin.define({
   id: "idle-compaction",
   async setup(ctx) {
@@ -197,24 +210,78 @@ export default Plugin.define({
     async function resolveMinTokens(
       sessionID: string,
       sessionModel: unknown,
+      sessionAgent: string | undefined,
+      messages: ReadonlyArray<ContextMessage>,
       location: { directory?: string } | undefined,
     ): Promise<number | undefined> {
       let model: ModelInfo | undefined
       if (sessionModel == null) {
-        let result: { data?: ModelInfo | null } | undefined
+        const candidates: ModelRef[] = []
+        let agents: ReadonlyArray<{ id?: string; model?: unknown }> = []
         try {
-          result = await ctx.model.default(location ? { location } : undefined)
+          const result = await ctx.agent.list(location ? { location } : undefined)
+          agents = result?.data ?? []
         } catch (error) {
-          console.error("[idle-compaction] default model lookup failed", {
+          console.error("[idle-compaction] session agent lookup failed", {
             sessionID,
             error: String(error),
           })
-          return undefined
         }
-        model = result?.data ?? undefined
+        // The agent catalog lists the selected default first for sessions without an explicit agent.
+        const agent =
+          sessionAgent == null ? agents[0] : agents.find((item) => item.id === sessionAgent)
+        if (agent && agent.model !== undefined) {
+          const agentRef = parseModelRef(agent.model)
+          if (agentRef) {
+            candidates.push(agentRef)
+          } else {
+            console.error("[idle-compaction] session agent model reference is invalid", {
+              sessionID,
+              agent: String(agent.id),
+            })
+          }
+        }
+        const messageRef = parseModelRef(latestAssistantModel(messages))
+        if (messageRef) candidates.push(messageRef)
+        if (candidates.length > 0) {
+          let models: ReadonlyArray<ModelInfo> | undefined
+          try {
+            const result = await ctx.model.list(location ? { location } : undefined)
+            models = result?.data ?? []
+          } catch (error) {
+            console.error("[idle-compaction] model catalog lookup failed", {
+              sessionID,
+              model: candidates.map(formatModelRef).join(", "),
+              error: String(error),
+            })
+          }
+          if (models) {
+            for (const ref of candidates) {
+              model = matchModel(models, ref)
+              if (model) break
+              console.error("[idle-compaction] session model not found in catalog", {
+                sessionID,
+                model: formatModelRef(ref),
+              })
+            }
+          }
+        }
         if (!model) {
-          console.error("[idle-compaction] no default model available", { sessionID })
-          return undefined
+          let result: { data?: ModelInfo | null } | undefined
+          try {
+            result = await ctx.model.default(location ? { location } : undefined)
+          } catch (error) {
+            console.error("[idle-compaction] default model lookup failed", {
+              sessionID,
+              error: String(error),
+            })
+            return undefined
+          }
+          model = result?.data ?? undefined
+          if (!model) {
+            console.error("[idle-compaction] no default model available", { sessionID })
+            return undefined
+          }
         }
       } else {
         const ref = parseModelRef(sessionModel)
@@ -258,10 +325,16 @@ export default Plugin.define({
       try {
         const session = await ctx.session.get({ sessionID })
         if (disposed || entry.cancelled || session.parentID || session.time?.archived) return
-        const minTokens = await resolveMinTokens(sessionID, session.model, session.location)
-        if (disposed || entry.cancelled || minTokens === undefined) return
         const messages = await ctx.session.context({ sessionID })
         if (disposed || entry.cancelled) return
+        const minTokens = await resolveMinTokens(
+          sessionID,
+          session.model,
+          session.agent,
+          messages,
+          session.location,
+        )
+        if (disposed || entry.cancelled || minTokens === undefined) return
         const tokens = activeContextTokens(messages)
         if (tokens === undefined || tokens < minTokens) return
         admittedCompactions.add(sessionID)
