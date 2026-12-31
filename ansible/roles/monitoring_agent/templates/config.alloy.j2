@@ -91,11 +91,11 @@ prometheus.scrape "alloy" {
   forward_to = [prometheus.remote_write.monitoring.receiver]
 }
 
-{% if _monitoring_agent_docker_present | bool and (_monitoring_agent_docker_metrics_addr | default('') | length > 0) %}
+{% if _monitoring_agent_docker_present | bool and docker_daemon_metrics_addr is defined and (docker_daemon_metrics_addr | default('', true) | string | trim | length > 0) %}
 prometheus.scrape "docker_daemon" {
   targets = [
     {
-      "__address__" = {{ _monitoring_agent_docker_metrics_addr | to_json }},
+      "__address__" = {{ docker_daemon_metrics_addr | to_json }},
       "instance" = {{ inventory_hostname | to_json }},
       "host" = {{ inventory_hostname | to_json }},
       "job" = "docker_daemon",

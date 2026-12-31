@@ -10,26 +10,3 @@
       {{ 'docker.service' in (ansible_facts.services | default({})) }}
     _monitoring_agent_docker_running: >-
       {{ (ansible_facts.services | default({})).get('docker.service', {}).get('state', '') == 'running' }}
-
-- name: Check Docker daemon configuration
-  become: true
-  ansible.builtin.stat:
-    path: /etc/docker/daemon.json
-  register: _monitoring_agent_docker_daemon_config
-  when: _monitoring_agent_docker_present | bool
-
-- name: Read Docker daemon configuration
-  become: true
-  ansible.builtin.slurp:
-    src: /etc/docker/daemon.json
-  register: _monitoring_agent_docker_daemon_config_content
-  when:
-    - _monitoring_agent_docker_present | bool
-    - _monitoring_agent_docker_daemon_config.stat is defined
-    - _monitoring_agent_docker_daemon_config.stat.exists
-
-- name: Discover Docker metrics address
-  ansible.builtin.set_fact:
-    _monitoring_agent_docker_metrics_addr: >-
-      {{ (((_monitoring_agent_docker_daemon_config_content.content | b64decode | from_json).get('metrics-addr', '') or '') | string | trim)
-         if _monitoring_agent_docker_daemon_config_content.content is defined else '' }}
