@@ -7,7 +7,7 @@
   omit_hostname = true
 
 [[inputs.docker]]
-  endpoint = "unix://{{ monitoring_agent_proxy_socket_path }}"
+  endpoint = "unix://{{ monitoring_agent_docker_proxy_socket_path }}"
   gather_services = false
   container_state_include = ["running", "restarting", "paused", "exited", "dead"]
   storage_objects = []

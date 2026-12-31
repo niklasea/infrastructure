@@ -1,4 +1,5 @@
 ---
+# Grafana Alloy
 monitoring_agent_major_version: "1"
 monitoring_agent_config_dir: /etc/alloy
 monitoring_agent_config_file: "{{ monitoring_agent_config_dir }}/config.alloy"
@@ -6,24 +7,11 @@ monitoring_agent_password_file: "{{ monitoring_agent_config_dir }}/remote_write_
 monitoring_agent_data_dir: /var/lib/alloy
 monitoring_agent_textfile_directory: "{{ monitoring_agent_data_dir }}/textfile_collector"
 monitoring_agent_http_listen_address: 127.0.0.1:12345
-monitoring_agent_telegraf_listen_address: 127.0.0.1:9273
+
+# Remote-write and scrape settings
 monitoring_agent_remote_write_url: "https://{{ monitoring_remote_write_domain }}/api/v1/write"
 monitoring_agent_scrape_interval: 15s
 monitoring_agent_scrape_timeout: 10s
-
-monitoring_agent_telegraf_major_version: "1"
-monitoring_agent_telegraf_config_dir: /etc/telegraf
-monitoring_agent_telegraf_config_file: "{{ monitoring_agent_telegraf_config_dir }}/telegraf.conf"
-
-monitoring_agent_socket_proxy_version: "1.14.0"
-monitoring_agent_socket_proxy_image: "ghcr.io/wollomatic/socket-proxy:{{ monitoring_agent_socket_proxy_version }}"
-monitoring_agent_socket_proxy_cpus: "0.1"
-monitoring_agent_socket_proxy_memory_limit: 64M
-
-monitoring_agent_compose_dir: "{{ docker_compose_dir }}/monitoring_docker"
-monitoring_agent_socket_dir: /run/docker-monitoring
-monitoring_agent_proxy_socket_path: "{{ monitoring_agent_socket_dir }}/docker.sock"
-
 # Keep the allowlist narrow: only core units whose failure needs attention.
 monitoring_agent_systemd_unit_include: >-
   ^(containerd|cron|crond|docker|netbird|netfilter-persistent|qemu-guest-agent|ssh|sshd|systemd-timesyncd)[.]service$
@@ -41,3 +29,19 @@ monitoring_agent_netdev_device_exclude: >-
 monitoring_agent_wal_truncate_frequency: 5m
 monitoring_agent_wal_min_keepalive_time: 5m
 monitoring_agent_wal_max_keepalive_time: 15m
+
+# Telegraf
+monitoring_agent_telegraf_major_version: "1"
+monitoring_agent_telegraf_config_dir: /etc/telegraf
+monitoring_agent_telegraf_config_file: "{{ monitoring_agent_telegraf_config_dir }}/telegraf.conf"
+monitoring_agent_telegraf_listen_address: 127.0.0.1:9273
+
+# Docker socket proxy
+# Keep the existing on-disk compose path so deployments update in place.
+monitoring_agent_docker_compose_dir: "{{ docker_compose_dir }}/monitoring_docker"
+monitoring_agent_docker_socket_dir: /run/docker-monitoring
+monitoring_agent_docker_proxy_socket_path: "{{ monitoring_agent_docker_socket_dir }}/docker.sock"
+monitoring_agent_docker_socket_proxy_version: "1.14.0"
+monitoring_agent_docker_socket_proxy_image: "ghcr.io/wollomatic/socket-proxy:{{ monitoring_agent_docker_socket_proxy_version }}"
+monitoring_agent_docker_socket_proxy_cpus: "0.1"
+monitoring_agent_docker_socket_proxy_memory_limit: 64M

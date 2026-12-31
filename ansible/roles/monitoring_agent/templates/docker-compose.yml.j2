@@ -3,7 +3,7 @@ name: docker_monitoring
 
 services:
   docker-socket-proxy:
-    image: "{{ monitoring_agent_socket_proxy_image }}"
+    image: "{{ monitoring_agent_docker_socket_proxy_image }}"
     restart: unless-stopped
     # The host directory and socket belong to the host telegraf user. The
     # daemon uses userns-remap, so host user namespaces are required for the
@@ -21,15 +21,15 @@ services:
     deploy:
       resources:
         limits:
-          cpus: "{{ monitoring_agent_socket_proxy_cpus }}"
-          memory: "{{ monitoring_agent_socket_proxy_memory_limit }}"
+          cpus: "{{ monitoring_agent_docker_socket_proxy_cpus }}"
+          memory: "{{ monitoring_agent_docker_socket_proxy_memory_limit }}"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
-      - "{{ monitoring_agent_socket_dir }}:{{ monitoring_agent_socket_dir }}"
+      - "{{ monitoring_agent_docker_socket_dir }}:{{ monitoring_agent_docker_socket_dir }}"
     command:
       - -loglevel=info
       - -socketpath=/var/run/docker.sock
-      - -proxysocketendpoint={{ monitoring_agent_proxy_socket_path }}
+      - -proxysocketendpoint={{ monitoring_agent_docker_proxy_socket_path }}
       - -proxysocketendpointfilemode=0660
       # Default deny. Only the exact Docker API calls made by Telegraf's
       # inputs.docker are allowed; query strings are not part of URL.Path.
