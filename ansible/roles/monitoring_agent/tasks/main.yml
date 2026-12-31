@@ -8,8 +8,10 @@
   ansible.builtin.set_fact:
     _monitoring_agent_docker_present: >-
       {{ 'docker.service' in (ansible_facts.services | default({})) }}
+    _monitoring_agent_docker_running: >-
+      {{ (ansible_facts.services | default({})).get('docker.service', {}).get('state', '') == 'running' }}
 
-- name: Install Grafana Alloy and Telegraf
+- name: Install Grafana Alloy
   ansible.builtin.import_tasks: install.yml
 
 - name: Create monitoring agent directories
@@ -46,10 +48,6 @@
   register: _monitoring_agent_password
   notify: Restart alloy
 
-- name: Configure Docker monitoring
-  ansible.builtin.import_tasks: docker.yml
-  when: _monitoring_agent_docker_present | bool
-
 - name: Render Alloy configuration and systemd service
   become: true
   ansible.builtin.template:
@@ -81,3 +79,10 @@
     enabled: true
     state: started
     daemon_reload: "{{ _monitoring_agent_templates is changed }}"
+
+- name: Flush Alloy handlers before Docker monitoring
+  ansible.builtin.meta: flush_handlers
+
+- name: Configure Docker monitoring
+  ansible.builtin.import_tasks: docker.yml
+  when: _monitoring_agent_docker_present | bool

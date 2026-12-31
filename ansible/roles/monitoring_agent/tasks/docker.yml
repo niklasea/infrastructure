@@ -1,4 +1,24 @@
 ---
+- name: Add the InfluxData repository
+  become: true
+  ansible.builtin.deb822_repository:
+    name: influxdata
+    types: deb
+    uris: https://repos.influxdata.com/debian
+    suites: stable
+    components: main
+    architectures:
+      - amd64
+      - arm64
+    signed_by: https://repos.influxdata.com/influxdata-archive.key
+
+- name: Install Telegraf
+  become: true
+  ansible.builtin.apt:
+    name: "telegraf={{ monitoring_agent_telegraf_major_version }}.*"
+    state: present
+    update_cache: true
+
 - name: Create Docker monitoring directories
   become: true
   ansible.builtin.file:
@@ -102,6 +122,7 @@
     pull: always
     recreate: "{{ 'always' if _monitoring_agent_docker_templates is changed else 'auto' }}"
     remove_orphans: true
+  when: _monitoring_agent_docker_running | bool
 
 - name: Start Telegraf
   become: true
