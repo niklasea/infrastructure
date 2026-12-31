@@ -1,5 +1,15 @@
 ---
-- name: Install Grafana Alloy
+- name: Gather service facts
+  become: true
+  ansible.builtin.service_facts:
+
+# Presence of the unit means Docker is installed, even when it is stopped.
+- name: Detect Docker service
+  ansible.builtin.set_fact:
+    _monitoring_agent_docker_present: >-
+      {{ 'docker.service' in (ansible_facts.services | default({})) }}
+
+- name: Install Grafana Alloy and Telegraf
   ansible.builtin.import_tasks: install.yml
 
 - name: Create monitoring agent directories
@@ -35,6 +45,10 @@
   no_log: true
   register: _monitoring_agent_password
   notify: Restart alloy
+
+- name: Configure Docker monitoring
+  ansible.builtin.import_tasks: docker.yml
+  when: _monitoring_agent_docker_present | bool
 
 - name: Render Alloy configuration and systemd service
   become: true

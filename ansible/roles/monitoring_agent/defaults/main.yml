@@ -6,11 +6,27 @@ monitoring_agent_password_file: "{{ monitoring_agent_config_dir }}/remote_write_
 monitoring_agent_data_dir: /var/lib/alloy
 monitoring_agent_textfile_directory: "{{ monitoring_agent_data_dir }}/textfile_collector"
 monitoring_agent_http_listen_address: 127.0.0.1:12345
-monitoring_agent_docker_daemon_address: "127.0.0.1:{{ monitoring_docker_metrics_port | default(9323) }}"
-monitoring_agent_telegraf_address: "127.0.0.1:{{ monitoring_docker_telegraf_port | default(9273) }}"
+# Docker daemon exposes metrics here. Override docker_daemon_metrics_addr once
+# for both the Docker role and Alloy; fall back to its default outside that role.
+monitoring_agent_docker_daemon_address: "{{ docker_daemon_metrics_addr | default('127.0.0.1:9323') }}"
+monitoring_agent_telegraf_listen_address: 127.0.0.1:9273
+monitoring_agent_telegraf_address: "{{ monitoring_agent_telegraf_listen_address }}"
 monitoring_agent_remote_write_url: "https://{{ monitoring_remote_write_domain }}/api/v1/write"
 monitoring_agent_scrape_interval: 15s
 monitoring_agent_scrape_timeout: 10s
+
+monitoring_agent_telegraf_major_version: "1"
+monitoring_agent_telegraf_config_dir: /etc/telegraf
+monitoring_agent_telegraf_config_file: "{{ monitoring_agent_telegraf_config_dir }}/telegraf.conf"
+
+monitoring_agent_socket_proxy_version: "1.14.0"
+monitoring_agent_socket_proxy_image: "ghcr.io/wollomatic/socket-proxy:{{ monitoring_agent_socket_proxy_version }}"
+monitoring_agent_socket_proxy_cpus: "0.1"
+monitoring_agent_socket_proxy_memory_limit: 64M
+
+monitoring_agent_compose_dir: "{{ docker_compose_dir }}/monitoring_docker"
+monitoring_agent_socket_dir: /run/docker-monitoring
+monitoring_agent_proxy_socket_path: "{{ monitoring_agent_socket_dir }}/docker.sock"
 
 # Keep the allowlist narrow: only core units whose failure needs attention.
 monitoring_agent_systemd_unit_include: >-

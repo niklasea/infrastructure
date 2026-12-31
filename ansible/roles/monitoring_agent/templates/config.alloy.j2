@@ -91,6 +91,7 @@ prometheus.scrape "alloy" {
   forward_to = [prometheus.remote_write.monitoring.receiver]
 }
 
+{% if _monitoring_agent_docker_present | bool %}
 prometheus.scrape "docker_daemon" {
   targets = [
     {
@@ -129,6 +130,7 @@ prometheus.scrape "telegraf" {
   forward_to = [prometheus.remote_write.monitoring.receiver]
 }
 
+{% endif %}
 prometheus.remote_write "monitoring" {
   endpoint {
     url = {{ monitoring_agent_remote_write_url | to_json }}
