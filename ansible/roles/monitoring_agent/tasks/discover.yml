@@ -1,0 +1,12 @@
+---
+- name: Gather service facts
+  become: true
+  ansible.builtin.service_facts:
+
+# Presence of the unit means Docker is installed, even when it is stopped.
+- name: Detect Docker service
+  ansible.builtin.set_fact:
+    _monitoring_agent_docker_present: >-
+      {{ 'docker.service' in ansible_facts.services }}
+    _monitoring_agent_docker_running: >-
+      {{ 'docker.service' in ansible_facts.services and ansible_facts.services['docker.service']['state'] == 'running' }}

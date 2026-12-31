@@ -18,8 +18,6 @@
           - { chain: FORWARD, policy: DROP }
     - ansible.builtin.import_role:
         name: smb_mount
-    - ansible.builtin.import_role:
-        name: monitoring_agent
 
 - name: Configure overlay networking
   ansible.builtin.import_playbook: overlay_networking.yml
@@ -68,8 +66,6 @@
         name: home_assistant
     - ansible.builtin.import_role:
         name: opencode
-    - ansible.builtin.import_role:
-        name: monitoring_docker
   post_tasks:
     - name: Schedule backup to network drive
       become: true
@@ -149,3 +145,9 @@
           - { port: '8080', proto: 'tcp', comment: 'Remote control' }
     - ansible.builtin.import_role:
         name: wireguard
+
+- name: Configure monitoring agents
+  hosts: all,!vyos,!localhost
+  tasks:
+    - ansible.builtin.import_role:
+        name: monitoring_agent

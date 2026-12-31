@@ -5,3 +5,10 @@
     name: alloy
     state: restarted
     daemon_reload: true
+
+- name: Restart telegraf
+  become: true
+  ansible.builtin.systemd_service:
+    name: telegraf
+    state: restarted
+    daemon_reload: true

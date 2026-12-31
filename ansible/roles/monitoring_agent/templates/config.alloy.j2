@@ -11,6 +11,7 @@
 {% endfor %}
 {% set role_label = roles.values | join(',') if roles.values | length > 0 else 'unassigned' %}
 {% set zone_label = roles.zones | join(',') if roles.zones | length > 0 else '' %}
+{% set docker_daemon_metrics_enabled = docker_daemon_metrics_addr is defined and docker_daemon_metrics_addr is not none and (docker_daemon_metrics_addr | string | trim | length > 0) %}
 
 prometheus.exporter.unix "host" {
   include_exporter_metrics = true
@@ -91,10 +92,11 @@ prometheus.scrape "alloy" {
   forward_to = [prometheus.remote_write.monitoring.receiver]
 }
 
+{% if _monitoring_agent_docker_present | bool and docker_daemon_metrics_enabled %}
 prometheus.scrape "docker_daemon" {
   targets = [
     {
-      "__address__" = {{ monitoring_agent_docker_daemon_address | to_json }},
+      "__address__" = {{ docker_daemon_metrics_addr | to_json }},
       "instance" = {{ inventory_hostname | to_json }},
       "host" = {{ inventory_hostname | to_json }},
       "job" = "docker_daemon",
@@ -109,11 +111,13 @@ prometheus.scrape "docker_daemon" {
   scrape_timeout = {{ monitoring_agent_scrape_timeout | to_json }}
   forward_to = [prometheus.remote_write.monitoring.receiver]
 }
+{% endif %}
 
+{% if _monitoring_agent_docker_present | bool %}
 prometheus.scrape "telegraf" {
   targets = [
     {
-      "__address__" = {{ monitoring_agent_telegraf_address | to_json }},
+      "__address__" = {{ monitoring_agent_telegraf_listen_address | to_json }},
       "instance" = {{ inventory_hostname | to_json }},
       "host" = {{ inventory_hostname | to_json }},
       "job" = "telegraf",
@@ -129,6 +133,7 @@ prometheus.scrape "telegraf" {
   forward_to = [prometheus.remote_write.monitoring.receiver]
 }
 
+{% endif %}
 prometheus.remote_write "monitoring" {
   endpoint {
     url = {{ monitoring_agent_remote_write_url | to_json }}
