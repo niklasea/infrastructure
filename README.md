@@ -6,19 +6,13 @@ Provisioning uses OpenTofu with an S3 state backend to avoid vendor lock-in and 
 
 ### State backend
 
-State uses the Backblaze B2 bucket and key configured in `terraform/main.tf`. The S3 region and endpoint must match the bucket's Backblaze B2 region. Bucket versioning keeps prior state versions for recovery; Object Lock stays disabled so OpenTofu can update state.
-
-B2 does not support native state locking. A workflow concurrency group serializes CI runs, and manual state operations do not overlap deployments.
+State uses Backblaze B2 which does not support native state locking so a workflow concurrency group serializes CI runs; manual state operations may not overlap deployments.
 
 OpenTofu encrypts state and plan files with a passphrase supplied through the deployment environment; losing access to it makes the state unrecoverable. Encryption is enforced, so OpenTofu refuses to read or write unencrypted state or plans.
 
 ### Restoring state
 
 Copy a prior object version to an isolated S3-compatible backend and verify it with `tofu plan`, without overwriting the live state key. `tofu state pull` produces plaintext secrets, so its output is unsafe to commit or store unprotected.
-
-### GitHub Actions configuration
-
-The deployment workflow runs in a GitHub environment: credentials and internal address and domain inputs are environment secrets, while the server and VM definitions and Proxmox username remain repository variables. The runner needs outbound B2 access and the SSH access the Proxmox provider requires.
 
 ## Server configuration
 
