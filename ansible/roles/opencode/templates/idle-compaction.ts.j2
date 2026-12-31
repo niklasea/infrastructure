@@ -2,7 +2,25 @@ import { Plugin } from "@opencode/plugin"
 
 type IdleCompactionOptions = {
   idle_minutes?: unknown
-  min_tokens?: unknown
+  min_window_ratio?: unknown
+}
+
+type ModelRef = {
+  providerID: string
+  id: string
+  variant?: string
+}
+
+type ModelLimit = {
+  input?: unknown
+  context?: unknown
+}
+
+type ModelInfo = {
+  id?: unknown
+  modelID?: unknown
+  providerID?: unknown
+  limit?: ModelLimit
 }
 
 type TokenUsage = {
@@ -18,6 +36,7 @@ type TokenUsage = {
 type ContextMessage = {
   type?: string
   tokens?: TokenUsage
+  model?: unknown
 }
 
 type PendingTimer = {
@@ -31,7 +50,6 @@ type IdleBackground = {
 
 const DEFAULT_IDLE_MINUTES = 54
 const MINUTES_TO_MS = 60_000
-const DEFAULT_MIN_TOKENS = 500_000
 
 function resolveIdleMinutes(value: unknown): number {
   if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
@@ -40,11 +58,59 @@ function resolveIdleMinutes(value: unknown): number {
   return value
 }
 
-function resolveMinTokens(value: unknown): number {
-  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
-    return DEFAULT_MIN_TOKENS
+function resolveMinWindowRatio(value: unknown): number | undefined {
+  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0 || value > 1) {
+    return undefined
   }
   return value
+}
+
+function parseModelRef(value: unknown): ModelRef | undefined {
+  if (!value || typeof value !== "object") return undefined
+  const candidate = value as { providerID?: unknown; id?: unknown; variant?: unknown }
+  if (typeof candidate.providerID !== "string" || !candidate.providerID) return undefined
+  if (typeof candidate.id !== "string" || !candidate.id) return undefined
+  if (candidate.variant !== undefined && typeof candidate.variant !== "string") return undefined
+  return {
+    providerID: candidate.providerID,
+    id: candidate.id,
+    ...(candidate.variant ? { variant: candidate.variant } : {}),
+  }
+}
+
+function formatModelRef(ref: ModelRef): string {
+  return `${ref.providerID}/${ref.id}${ref.variant ? `#${ref.variant}` : ""}`
+}
+
+function formatModelInfo(model: ModelInfo): string {
+  const providerID = typeof model.providerID === "string" ? model.providerID : "unknown"
+  const id =
+    typeof model.id === "string"
+      ? model.id
+      : typeof model.modelID === "string"
+        ? model.modelID
+        : "unknown"
+  return `${providerID}/${id}`
+}
+
+function matchModel(models: ReadonlyArray<ModelInfo>, ref: ModelRef): ModelInfo | undefined {
+  const providerModels = models.filter(
+    (model) => typeof model.providerID === "string" && model.providerID === ref.providerID,
+  )
+  return (
+    providerModels.find((model) => model.id === ref.id) ??
+    providerModels.find((model) => model.modelID === ref.id)
+  )
+}
+
+function inputWindow(limit: ModelLimit | undefined): number | undefined {
+  const input =
+    typeof limit?.input === "number" && Number.isFinite(limit.input) ? limit.input : undefined
+  const context =
+    typeof limit?.context === "number" && Number.isFinite(limit.context)
+      ? limit.context
+      : undefined
+  return input && context ? Math.min(input, context) : input || context
 }
 
 function tokenValue(value: unknown): number {
@@ -81,12 +147,31 @@ function activeContextTokens(messages: ReadonlyArray<ContextMessage>): number | 
   return undefined
 }
 
+/**
+ * Returns the model recorded on the newest assistant message, matching
+ * OpenCode's lastModel lookup for sessions without their own model.
+ */
+function latestAssistantModel(messages: ReadonlyArray<ContextMessage>): unknown {
+  for (let index = messages.length - 1; index >= 0; index--) {
+    const message = messages[index]
+    if (message.type === "assistant") return message.model
+  }
+  return undefined
+}
+
 export default Plugin.define({
   id: "idle-compaction",
   async setup(ctx) {
     const options = (ctx.options ?? {}) as IdleCompactionOptions
     const idleMs = resolveIdleMinutes(options.idle_minutes) * MINUTES_TO_MS
-    const minTokens = resolveMinTokens(options.min_tokens)
+    const configuredMinWindowRatio = resolveMinWindowRatio(options.min_window_ratio)
+    if (configuredMinWindowRatio === undefined) {
+      console.error("[idle-compaction] min_window_ratio must be a finite number in (0, 1]", {
+        value: options.min_window_ratio,
+      })
+      return () => {}
+    }
+    const minWindowRatio = configuredMinWindowRatio
     const pending = new Map<string, PendingTimer>()
     const admittedCompactions = new Set<string>()
     let disposed = false
@@ -107,12 +192,134 @@ export default Plugin.define({
       pending.clear()
     }
 
+    async function resolveMinTokens(
+      sessionID: string,
+      sessionModel: unknown,
+      sessionAgent: string | undefined,
+      messages: ReadonlyArray<ContextMessage>,
+      location: { directory?: string } | undefined,
+    ): Promise<number | undefined> {
+      let model: ModelInfo | undefined
+      if (sessionModel == null) {
+        const candidates: ModelRef[] = []
+        let agents: ReadonlyArray<{ id?: string; model?: unknown }> = []
+        try {
+          const result = await ctx.agent.list(location ? { location } : undefined)
+          agents = result?.data ?? []
+        } catch (error) {
+          console.error("[idle-compaction] session agent lookup failed", {
+            sessionID,
+            error: String(error),
+          })
+        }
+        // The agent catalog lists the selected default first for sessions without an explicit agent.
+        const agent =
+          sessionAgent == null ? agents[0] : agents.find((item) => item.id === sessionAgent)
+        if (agent && agent.model !== undefined) {
+          const agentRef = parseModelRef(agent.model)
+          if (agentRef) {
+            candidates.push(agentRef)
+          } else {
+            console.error("[idle-compaction] session agent model reference is invalid", {
+              sessionID,
+              agent: String(agent.id),
+            })
+          }
+        }
+        const messageRef = parseModelRef(latestAssistantModel(messages))
+        if (messageRef) candidates.push(messageRef)
+        if (candidates.length > 0) {
+          let models: ReadonlyArray<ModelInfo> | undefined
+          try {
+            const result = await ctx.model.list(location ? { location } : undefined)
+            models = result?.data ?? []
+          } catch (error) {
+            console.error("[idle-compaction] model catalog lookup failed", {
+              sessionID,
+              model: candidates.map(formatModelRef).join(", "),
+              error: String(error),
+            })
+          }
+          if (models) {
+            for (const ref of candidates) {
+              model = matchModel(models, ref)
+              if (model) break
+              console.error("[idle-compaction] session model not found in catalog", {
+                sessionID,
+                model: formatModelRef(ref),
+              })
+            }
+          }
+        }
+        if (!model) {
+          let result: { data?: ModelInfo | null } | undefined
+          try {
+            result = await ctx.model.default(location ? { location } : undefined)
+          } catch (error) {
+            console.error("[idle-compaction] default model lookup failed", {
+              sessionID,
+              error: String(error),
+            })
+            return undefined
+          }
+          model = result?.data ?? undefined
+          if (!model) {
+            console.error("[idle-compaction] no default model available", { sessionID })
+            return undefined
+          }
+        }
+      } else {
+        const ref = parseModelRef(sessionModel)
+        if (!ref) {
+          console.error("[idle-compaction] session model reference is invalid", { sessionID })
+          return undefined
+        }
+        let models: ReadonlyArray<ModelInfo>
+        try {
+          const result = await ctx.model.list(location ? { location } : undefined)
+          models = result?.data ?? []
+        } catch (error) {
+          console.error("[idle-compaction] model catalog lookup failed", {
+            sessionID,
+            model: formatModelRef(ref),
+            error: String(error),
+          })
+          return undefined
+        }
+        model = matchModel(models, ref)
+        if (!model) {
+          console.error("[idle-compaction] session model not found in catalog", {
+            sessionID,
+            model: formatModelRef(ref),
+          })
+          return undefined
+        }
+      }
+      const window = inputWindow(model.limit)
+      if (window === undefined || window <= 0) {
+        console.error("[idle-compaction] cannot resolve model context window", {
+          sessionID,
+          model: formatModelInfo(model),
+        })
+        return undefined
+      }
+      return window * minWindowRatio
+    }
+
     async function compactIfIdle(sessionID: string, entry: PendingTimer): Promise<void> {
       try {
         const session = await ctx.session.get({ sessionID })
         if (disposed || entry.cancelled || session.parentID || session.time?.archived) return
         const messages = await ctx.session.context({ sessionID })
         if (disposed || entry.cancelled) return
+        const minTokens = await resolveMinTokens(
+          sessionID,
+          session.model,
+          session.agent,
+          messages,
+          session.location,
+        )
+        if (disposed || entry.cancelled || minTokens === undefined) return
         const tokens = activeContextTokens(messages)
         if (tokens === undefined || tokens < minTokens) return
         admittedCompactions.add(sessionID)
