@@ -6,7 +6,7 @@ Provisioning uses OpenTofu with an S3 state backend to avoid vendor lock-in and 
 
 ### State backend
 
-State uses Backblaze B2 which does not support native state locking. A workflow concurrency group serializes CI runs, and manual state operations do not overlap deployments.
+State uses Backblaze B2 which does not support native state locking so a workflow concurrency group serializes CI runs; manual state operations may not overlap deployments.
 
 OpenTofu encrypts state and plan files with a passphrase supplied through the deployment environment; losing access to it makes the state unrecoverable. Encryption is enforced, so OpenTofu refuses to read or write unencrypted state or plans.
 
