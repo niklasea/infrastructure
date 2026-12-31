@@ -7,6 +7,6 @@
 - name: Detect Docker service
   ansible.builtin.set_fact:
     _monitoring_agent_docker_present: >-
-      {{ 'docker.service' in (ansible_facts.services | default({})) }}
+      {{ 'docker.service' in ansible_facts.services }}
     _monitoring_agent_docker_running: >-
-      {{ (ansible_facts.services | default({})).get('docker.service', {}).get('state', '') == 'running' }}
+      {{ 'docker.service' in ansible_facts.services and ansible_facts.services['docker.service']['state'] == 'running' }}

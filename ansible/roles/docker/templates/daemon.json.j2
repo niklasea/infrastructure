@@ -1,4 +1,4 @@
-{% set metrics_enabled = docker_daemon_metrics_addr is defined and (docker_daemon_metrics_addr | default('', true) | string | trim | length > 0) %}
+{% set metrics_enabled = docker_daemon_metrics_addr is defined and docker_daemon_metrics_addr is not none and (docker_daemon_metrics_addr | string | trim | length > 0) %}
 {% set dns_enabled = docker_daemon_dns | length > 0 %}
 {
   "log-driver": "{{ docker_daemon_logging.driver }}",
