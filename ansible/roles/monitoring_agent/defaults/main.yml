@@ -7,7 +7,6 @@ monitoring_agent_data_dir: /var/lib/alloy
 monitoring_agent_textfile_directory: "{{ monitoring_agent_data_dir }}/textfile_collector"
 monitoring_agent_http_listen_address: 127.0.0.1:12345
 monitoring_agent_telegraf_listen_address: 127.0.0.1:9273
-monitoring_agent_telegraf_address: "{{ monitoring_agent_telegraf_listen_address }}"
 monitoring_agent_remote_write_url: "https://{{ monitoring_remote_write_domain }}/api/v1/write"
 monitoring_agent_scrape_interval: 15s
 monitoring_agent_scrape_timeout: 10s
