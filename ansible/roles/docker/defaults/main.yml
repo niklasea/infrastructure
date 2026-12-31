@@ -20,7 +20,6 @@ docker_daemon_address_pools:
   - base: "10.0.0.0/8"
     size: 26
 docker_daemon_userns_remap: "default"
-docker_daemon_metrics_addr: "127.0.0.1:9323"
 # Optional container DNS. Docker strips host loopback nameservers, so hosts
 # relying on the host loopback resolver must set explicit container resolvers.
 docker_daemon_dns: []

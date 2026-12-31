@@ -95,7 +95,7 @@ prometheus.scrape "alloy" {
 prometheus.scrape "docker_daemon" {
   targets = [
     {
-      "__address__" = {{ monitoring_agent_docker_daemon_address | to_json }},
+      "__address__" = {{ docker_daemon_metrics_addr | to_json }},
       "instance" = {{ inventory_hostname | to_json }},
       "host" = {{ inventory_hostname | to_json }},
       "job" = "docker_daemon",

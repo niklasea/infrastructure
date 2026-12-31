@@ -6,9 +6,6 @@ monitoring_agent_password_file: "{{ monitoring_agent_config_dir }}/remote_write_
 monitoring_agent_data_dir: /var/lib/alloy
 monitoring_agent_textfile_directory: "{{ monitoring_agent_data_dir }}/textfile_collector"
 monitoring_agent_http_listen_address: 127.0.0.1:12345
-# Docker daemon exposes metrics here. Override docker_daemon_metrics_addr once
-# for both the Docker role and Alloy; fall back to its default outside that role.
-monitoring_agent_docker_daemon_address: "{{ docker_daemon_metrics_addr | default('127.0.0.1:9323') }}"
 monitoring_agent_telegraf_listen_address: 127.0.0.1:9273
 monitoring_agent_telegraf_address: "{{ monitoring_agent_telegraf_listen_address }}"
 monitoring_agent_remote_write_url: "https://{{ monitoring_remote_write_domain }}/api/v1/write"
