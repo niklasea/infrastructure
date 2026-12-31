@@ -68,5 +68,6 @@
     state: started
     daemon_reload: "{{ _monitoring_agent_templates is changed }}"
 
-- name: Flush Alloy handlers before Docker monitoring
+# Apply Alloy restarts before later stages so their failure cannot leave it stale.
+- name: Flush handlers
   ansible.builtin.meta: flush_handlers
