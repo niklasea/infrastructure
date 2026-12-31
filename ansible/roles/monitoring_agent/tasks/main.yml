@@ -1,5 +1,5 @@
 ---
-- name: Discover services and Docker availability
+- name: Discover services
   ansible.builtin.import_tasks: discover.yml
 
 - name: Configure and start Grafana Alloy

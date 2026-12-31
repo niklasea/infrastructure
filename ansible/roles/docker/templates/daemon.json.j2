@@ -1,18 +1,18 @@
 {% set metrics_enabled = docker_daemon_metrics_addr is defined and docker_daemon_metrics_addr is not none and (docker_daemon_metrics_addr | string | trim | length > 0) %}
-{% set dns_enabled = docker_daemon_dns | length > 0 %}
-{
-  "log-driver": "{{ docker_daemon_logging.driver }}",
-  "log-level": "{{ docker_daemon_logging.level }}",
-  "log-opts": {{ docker_daemon_logging.options | ansible.builtin.to_json }},
-  "live-restore": {{ docker_daemon_live_restore }},
-  "icc": {{ docker_daemon_icc }},
-  "default-ulimits": {{ docker_daemon_default_ulimits | ansible.builtin.to_json }},
-  "default-address-pools": {{ docker_daemon_address_pools | ansible.builtin.to_json }},
-  "userns-remap": "{{ docker_daemon_userns_remap }}"{% if metrics_enabled or dns_enabled %},{% endif %}
+{% set daemon_config = {
+  "log-driver": docker_daemon_logging.driver | string,
+  "log-level": docker_daemon_logging.level | string,
+  "log-opts": docker_daemon_logging.options,
+  "live-restore": docker_daemon_live_restore | bool,
+  "icc": docker_daemon_icc | bool,
+  "default-ulimits": docker_daemon_default_ulimits,
+  "default-address-pools": docker_daemon_address_pools,
+  "userns-remap": docker_daemon_userns_remap | string,
+} %}
 {% if metrics_enabled %}
-  "metrics-addr": "{{ docker_daemon_metrics_addr }}"{% if dns_enabled %},{% endif %}
+{% set daemon_config = daemon_config | ansible.builtin.combine({"metrics-addr": docker_daemon_metrics_addr | string}) %}
 {% endif %}
-{% if dns_enabled %}
-  "dns": {{ docker_daemon_dns | ansible.builtin.to_json }}
+{% if docker_daemon_dns | length > 0 %}
+{% set daemon_config = daemon_config | ansible.builtin.combine({"dns": docker_daemon_dns}) %}
 {% endif %}
-}
+{{ daemon_config | ansible.builtin.to_nice_json(indent=2) }}
