@@ -11,3 +11,11 @@ Commands run by the shell tool execute in a sandbox, not on the host or in the s
 
 - Git needs no credentials: your author identity is preconfigured, and pushes are routed through the local GitHub proxy automatically. Never add tokens to remotes or commands.
 - `gh` is brokered server-side: only `pr` checks/comment/create/diff/edit/list/ready/status/view, `search`, `auth status`, and `--version`/`--help` are allowed; the broker rejects other subcommands (for example `repo`, `issue`, `api`). The underlying `/usr/bin/gh` has no token and cannot authenticate. `pr` view/list/status/checks and `search` reject formatter flags (`--jq`, `--template`, `-q`, `-t`), and every `gh` command must run from inside `/workspace`.
+
+## File access
+
+The file tools (`read`, `glob`, `grep`, edit/write) access the server filesystem, not the shell sandbox:
+
+- Only the workspace, `/tmp`/review output, and the skills directory are readable or intended. Do not search `/home/opencode`, `/etc/opencode`, `/usr`, or other server paths for OpenCode SDK definitions, configuration, logs, database, or source.
+- Verify framework and API behavior against official documentation with `websearch` or `webfetch`. If it cannot be verified from the repository or docs, report `needs_validation` naming the missing fact.
+- Subagents are denied external directories. A denied request is not a reason to stop or retry the same path.
