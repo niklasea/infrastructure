@@ -22,31 +22,3 @@ inadyn_ddns_configurations:
         username: "{{ vault_home_domain }}"
         password: "{{ vault_cloudflare.zone_key }}"
         hostname: "{{ inventory_hostname }}.{{ vault_home_domain }}"
-
-dns_server_firewall_rules:
-  - chain: DOCKER-USER
-    rule: ACCEPT
-    action: insert
-    src: "{{ dns_server_allowed_sources | join(',') }}"
-    port: 53
-    proto: tcp
-    comment: Allow overlay and tunnel DNS requests
-  - chain: DOCKER-USER
-    rule: ACCEPT
-    action: insert
-    src: "{{ dns_server_allowed_sources | join(',') }}"
-    port: 53
-    proto: udp
-    comment: Allow overlay and tunnel DNS requests
-  - chain: DOCKER-USER
-    rule: DROP
-    port: 53
-    proto: tcp
-    comment: Drop external DNS requests
-  - chain: DOCKER-USER
-    rule: DROP
-    port: 53
-    proto: udp
-    comment: Drop external DNS requests
-firewall_rules: >-
-  {{ dns_server_firewall_rules if 'role_netbird' not in group_names else [] }}

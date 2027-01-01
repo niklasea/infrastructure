@@ -21,8 +21,6 @@
 - name: Internal docker server
   hosts: internal-docker
   tasks:
-    - ansible.builtin.include_role:
-        name: docker
     - ansible.builtin.import_role:
         name: firewall
     - ansible.builtin.import_role:

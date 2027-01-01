@@ -83,7 +83,7 @@
         name: wireguard
 
 - name: Configure Hetzner DNS servers
-  hosts: hcloud,!role_netbird
+  hosts: hcloud_dns_servers
   tasks:
     - ansible.builtin.include_role:
         name: docker

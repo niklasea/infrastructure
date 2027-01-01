@@ -1,9 +1,6 @@
 ---
-firewall_rules:
-  - port: '8080'
-    proto: tcp
-    comment: Remote control
-firewall_rules_ipv6:
-  - port: '8080'
-    proto: tcp
-    comment: Remote control
+firewall_host:
+  rules:
+    - '-A INPUT -p tcp --dport 8080 -m comment --comment "Remote control" -j ACCEPT'
+  rules_ipv6:
+    - '-A INPUT -p tcp --dport 8080 -m comment --comment "Remote control" -j ACCEPT'

@@ -1,0 +1,10 @@
+---
+firewall_group_hcloud_dns_servers:
+  chains:
+    - DOCKER-USER
+  rules:
+    - '-A FORWARD -j DOCKER-USER'
+    - "-A DOCKER-USER -s {{ dns_server_allowed_sources | join(',') }} -p tcp --dport 53 -m comment --comment \"Allow overlay and tunnel DNS requests\" -j ACCEPT"
+    - "-A DOCKER-USER -s {{ dns_server_allowed_sources | join(',') }} -p udp --dport 53 -m comment --comment \"Allow overlay and tunnel DNS requests\" -j ACCEPT"
+    - '-A DOCKER-USER -p tcp --dport 53 -m comment --comment "Drop external DNS requests" -j DROP'
+    - '-A DOCKER-USER -p udp --dport 53 -m comment --comment "Drop external DNS requests" -j DROP'

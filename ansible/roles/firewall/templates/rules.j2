@@ -1,69 +1,11 @@
-{#-
-  Render a filter-table restore file from declarative rule dicts.
-  Rules are emitted in the order listed in firewall_file.rules.
-  Any non-built-in chain is declared automatically; DOCKER-USER is hooked
-  from FORWARD before user FORWARD rules so container filters precede broad
-  allows.
--#}
-{%- set standard_chains = ['INPUT', 'FORWARD', 'OUTPUT'] -%}
-{%- set custom_chains = firewall_file.rules
-      | selectattr('chain', 'defined')
-      | map(attribute='chain')
-      | select
-      | unique
-      | difference(standard_chains)
-      | list -%}
-{%- set chains = standard_chains + custom_chains -%}
-{%- set lines = namespace(value=['*filter']) -%}
-{%- macro add_flag(tokens, flag, value) -%}
-  {%- if value is not none and (value | string) | length > 0 -%}
-    {%- set text = value | string -%}
-    {%- if text.startswith('!') -%}
-      {%- set _ = tokens.extend(['!', flag, text[1:]]) -%}
-    {%- else -%}
-      {%- set _ = tokens.extend([flag, text]) -%}
-    {%- endif -%}
-  {%- endif -%}
-{%- endmacro -%}
-{%- for chain in chains -%}
-  {%- set policies = firewall_file.policies
-        | selectattr('chain', 'equalto', chain)
-        | map(attribute='policy') | list -%}
-  {%- if chain in standard_chains -%}
-    {%- set policy = policies | first | default('ACCEPT') -%}
-  {%- else -%}
-    {%- set policy = '-' -%}
-  {%- endif -%}
-  {%- set _ = lines.value.append(':' ~ chain ~ ' ' ~ (policy | string | upper) ~ ' [0:0]') -%}
-{%- endfor -%}
-{%- for chain in chains -%}
-  {%- if chain == 'FORWARD' and 'DOCKER-USER' in custom_chains -%}
-    {%- set _ = lines.value.append('-A FORWARD -j DOCKER-USER') -%}
-  {%- endif -%}
-  {%- for item in firewall_file.rules if (item.chain | default('INPUT')) == chain -%}
-    {%- set t = namespace(tokens=['-A', chain]) -%}
-    {{- add_flag(t.tokens, '-p', item.proto | default(none)) -}}
-    {{- add_flag(t.tokens, '-s', item.src | default(none)) -}}
-    {{- add_flag(t.tokens, '-d', item.dest | default(none)) -}}
-    {{- add_flag(t.tokens, '-i', item.in_interface | default(none)) -}}
-    {{- add_flag(t.tokens, '--destination-port', item.port | default(none)) -}}
-    {%- set ctstate = item.ctstate | default(none) -%}
-    {%- if ctstate -%}
-      {%- set text = ctstate if ctstate is string else ctstate | join(',') -%}
-      {%- set _ = t.tokens.extend(['-m', 'conntrack', '--ctstate', text]) -%}
-    {%- endif -%}
-    {%- set limit = item.limit | default(none) -%}
-    {%- if limit -%}
-      {%- set _ = t.tokens.extend(['-m', 'limit', '--limit', limit | string]) -%}
-    {%- endif -%}
-    {{- add_flag(t.tokens, firewall_file.icmp_flag, item.icmp_type | default(none)) -}}
-    {%- set comment = item.comment | default(none) -%}
-    {%- if comment -%}
-      {%- set _ = t.tokens.extend(['-m', 'comment', '--comment', comment | string | to_json]) -%}
-    {%- endif -%}
-    {%- set _ = t.tokens.extend(['-j', item.rule | default('ACCEPT') | string]) -%}
-    {%- set _ = lines.value.append(t.tokens | join(' ')) -%}
-  {%- endfor -%}
-{%- endfor -%}
-{%- set _ = lines.value.append('COMMIT') -%}
-{{ lines.value | join('\n') }}
+*filter
+:INPUT DROP [0:0]
+:FORWARD DROP [0:0]
+:OUTPUT ACCEPT [0:0]
+{% for chain in item.chains -%}
+:{{ chain }} - [0:0]
+{% endfor -%}
+{% for rule in item.rules -%}
+{{ rule }}
+{% endfor -%}
+COMMIT

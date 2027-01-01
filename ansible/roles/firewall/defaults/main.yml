@@ -1,48 +1,17 @@
 ---
-firewall_rules_default:
-  - chain: INPUT
-    rule: ACCEPT
-    ctstate: [ESTABLISHED, RELATED]
-  - chain: INPUT
-    rule: ACCEPT
-    in_interface: lo
-    comment: Localhost connections
-  - chain: INPUT
-    rule: ACCEPT
-    proto: icmp
-    comment: Ping requests
-  - chain: INPUT
-    rule: ACCEPT
-    port: 22
-    proto: tcp
-    comment: SSH
+firewall_default:
+  chains: []
+  chains_ipv6: []
+  rules:
+    - '-A INPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT'
+    - '-A INPUT -i lo -m comment --comment "Localhost connections" -j ACCEPT'
+    - '-A INPUT -p icmp -m comment --comment "Ping requests" -j ACCEPT'
+    - '-A INPUT -p tcp --dport 22 -m comment --comment "SSH" -j ACCEPT'
+  rules_ipv6:
+    - '-A INPUT -m conntrack --ctstate ESTABLISHED,RELATED -m comment --comment "Established and related connections" -j ACCEPT'
+    - '-A INPUT -i lo -m comment --comment "Localhost connections" -j ACCEPT'
+    - '-A INPUT -p ipv6-icmp -m comment --comment "IPv6 ICMP" -j ACCEPT'
+    - '-A INPUT -p tcp --dport 22 -m comment --comment "SSH" -j ACCEPT'
 
-firewall_rules_ipv6_default:
-  - chain: INPUT
-    rule: ACCEPT
-    ctstate: [ESTABLISHED, RELATED]
-    comment: Established and related connections
-  - chain: INPUT
-    rule: ACCEPT
-    in_interface: lo
-    comment: Localhost connections
-  - chain: INPUT
-    rule: ACCEPT
-    proto: ipv6-icmp
-    comment: IPv6 ICMP
-  - chain: INPUT
-    rule: ACCEPT
-    port: 22
-    proto: tcp
-    comment: SSH
-
-firewall_rules: []
-firewall_rules_ipv6: []
-firewall_policies: "{{ [] }}"
-
-firewall_rules_all: >-
-  {{ firewall_rules_default + firewall_rules }}
-firewall_rules_ipv6_all: >-
-  {{ firewall_rules_ipv6_default + firewall_rules_ipv6 }}
-firewall_staging_dir: /run/ansible-firewall
+firewall_host: {}
 firewall_persist_dir: /etc/iptables

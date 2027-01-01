@@ -1,56 +1,42 @@
 ---
-- name: Ensure IPv6 DOCKER-USER chain exists
-  become: true
-  ansible.builtin.iptables:
-    ip_version: ipv6
-    chain: DOCKER-USER
-    chain_management: true
-    state: present
-  when: >-
-    firewall_rules_ipv6_all
-    | selectattr('chain', 'defined')
-    | selectattr('chain', 'equalto', 'DOCKER-USER')
-    | list | length > 0
-
-- name: Ensure IPv6 FORWARD jumps to DOCKER-USER
+- name: Ensure IPv6 custom chains exist
   become: true
   ansible.builtin.iptables:
     ip_version: ipv6
     table: filter
-    chain: FORWARD
-    jump: DOCKER-USER
+    chain: "{{ item }}"
+    chain_management: true
     state: present
-    action: append
-  when: >-
-    firewall_rules_ipv6_all
-    | selectattr('chain', 'defined')
-    | selectattr('chain', 'equalto', 'DOCKER-USER')
-    | list | length > 0
+  loop: "{{ firewall_chains_ipv6_all }}"
 
-- name: Set IPv6 iptables rules
+- name: Check IPv6 firewall rules
   become: true
-  ansible.builtin.iptables:
-    ip_version: ipv6
-    table: "{{ item.table | default(omit) }}"
-    chain: "{{ item.chain | default('INPUT') }}"
-    jump: "{{ item.rule | default('ACCEPT') }}"
-    ctstate: "{{ item.ctstate | default(omit) }}"
-    source: "{{ item.src | default(omit) }}"
-    in_interface: "{{ item.in_interface | default(omit) }}"
-    destination: "{{ item.dest | default(omit) }}"
-    destination_port: "{{ item.port | default(omit) }}"
-    icmp_type: "{{ item.icmp_type | default(omit) }}"
-    protocol: "{{ item.proto | default(omit) }}"
-    limit: "{{ item.limit | default(omit) }}"
-    comment: "{{ item.comment | default(omit) }}"
-    action: "{{ item.action | default(omit) }}"
+  ansible.builtin.command:
+    cmd: "ip6tables -w 5 -C {{ item[3:] }}"
   loop: "{{ firewall_rules_ipv6_all }}"
+  register: firewall_ip6tables_checks
+  changed_when: false
+  failed_when: firewall_ip6tables_checks.rc not in [0, 1]
+  when: not ansible_check_mode
 
+- name: Add missing IPv6 firewall rules
+  become: true
+  ansible.builtin.command:
+    cmd: "ip6tables -w 5 {{ item }}"
+  loop: >-
+    {{ firewall_ip6tables_checks.results | default([])
+       | selectattr('rc', 'ne', 0)
+       | map(attribute='item') | list }}
+  when: not ansible_check_mode
+
+# Set DROP policies after adding rules so existing connections are not cut off.
 - name: Set IPv6 iptables default policies
   become: true
   ansible.builtin.iptables:
     ip_version: ipv6
-    chain: "{{ item.chain | default('INPUT') }}"
-    policy: "{{ item.policy }}"
-  when: firewall_policies | length > 0
-  loop: "{{ firewall_policies }}"
+    table: filter
+    chain: "{{ item }}"
+    policy: DROP
+  loop:
+    - INPUT
+    - FORWARD
