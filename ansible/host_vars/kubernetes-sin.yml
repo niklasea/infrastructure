@@ -19,3 +19,7 @@ wireguard_peers:
 dns_server_allowed_sources:
   - '100.64.0.0/10'
   - "{{ vpn_network_ipv4['dns_tunnel_network'] | ansible.utils.ipaddr('2') | ansible.utils.ipaddr('address') }}/32"
+
+firewall_host:
+  rules:
+    - '-A INPUT -p udp --dport 51819 -m comment --comment "WireGuard DNS tunnel" -j ACCEPT'

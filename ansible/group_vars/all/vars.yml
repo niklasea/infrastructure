@@ -22,6 +22,13 @@ dns_server_conditional_forwarding:
     address: "{{ internal_gateway_address }}"
 dns_server_client_lookup_address: "{{ internal_gateway_address }}"
 
+dns_server_allowed_sources:
+  - '169.254.0.0/16'
+  - '10.0.0.0/8'
+  - '172.16.0.0/12'
+  - '192.168.0.0/16'
+  - '100.64.0.0/10'
+
 ansible_ssh_user: "{{ vault_deployment_credentials.username }}"
 ansible_ssh_private_key: "{{ vault_deployment_credentials.ssh_key.private }}"
 ansible_ssh_public_key: "{{ vault_deployment_credentials.ssh_key.public }}"

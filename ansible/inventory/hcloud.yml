@@ -19,3 +19,5 @@ keyed_groups:
   - key: hcloud_labels.role
     separator: ''
     prefix: 'role_'
+groups:
+  hcloud_dns_servers: "hcloud_labels.role | default('') != 'netbird'"

@@ -220,3 +220,16 @@ caddy_blocks:
           respond 404
       }
     }
+
+firewall_host:
+  chains:
+    - DOCKER-USER
+  rules:
+    - '-A INPUT -p tcp --dport 443 -m comment --comment "HTTPS" -j ACCEPT'
+    - '-A INPUT -p tcp --dport 80 -m comment --comment "HTTP" -j ACCEPT'
+    - '-A FORWARD -j DOCKER-USER'
+    - '-A DOCKER-USER -s {{ opencode_allowed_network }} -p tcp --dport {{ opencode_port }} -m comment --comment "OpenCode from the allowed network" -j RETURN'
+    - '-A DOCKER-USER -p tcp --dport {{ opencode_port }} -m comment --comment "OpenCode from outside the allowed network" -j DROP'
+  rules_ipv6:
+    - '-A INPUT -p tcp --dport 443 -m comment --comment "HTTPS" -j ACCEPT'
+    - '-A INPUT -p tcp --dport 80 -m comment --comment "HTTP" -j ACCEPT'

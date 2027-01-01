@@ -3,3 +3,13 @@
 # netbird_peer_dns_resolver_address.
 netbird_peer_disable_dns: false
 netbird_peer_dns_resolver_address: "127.0.0.1:5053"
+
+firewall_group_role_dns_server:
+  chains:
+    - DOCKER-USER
+  rules:
+    - '-A FORWARD -j DOCKER-USER'
+    - "-A DOCKER-USER -s {{ dns_server_allowed_sources | join(',') }} -p tcp --dport 53 -m comment --comment \"Allow internal DNS requests\" -j ACCEPT"
+    - "-A DOCKER-USER -s {{ dns_server_allowed_sources | join(',') }} -p udp --dport 53 -m comment --comment \"Allow internal DNS requests\" -j ACCEPT"
+    - '-A DOCKER-USER -p tcp --dport 53 -m comment --comment "Drop external DNS requests" -j DROP'
+    - '-A DOCKER-USER -p udp --dport 53 -m comment --comment "Drop external DNS requests" -j DROP'

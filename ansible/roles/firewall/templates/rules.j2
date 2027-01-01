@@ -1,0 +1,11 @@
+*filter
+:INPUT DROP [0:0]
+:FORWARD DROP [0:0]
+:OUTPUT ACCEPT [0:0]
+{% for chain in item.chains -%}
+:{{ chain }} - [0:0]
+{% endfor -%}
+{% for rule in item.rules -%}
+{{ rule }}
+{% endfor -%}
+COMMIT

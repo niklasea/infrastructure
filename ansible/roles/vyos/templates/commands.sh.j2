@@ -160,7 +160,7 @@ set firewall name WAN-IN-v4 rule 90 state new 'enable'
 {% for rule in vyos_nat_destination_rules %}
 set firewall name WAN-IN-v4 rule {{ 100 + loop.index }} action 'accept'
 set firewall name WAN-IN-v4 rule {{ 100 + loop.index }} description '{{ rule.description }}'
-set firewall name WAN-IN-v4 rule {{ 100 + loop.index }} destination port '{{ rule['destination port'] }}'
+set firewall name WAN-IN-v4 rule {{ 100 + loop.index }} destination port '{{ rule.get('translation port', rule['destination port']) }}'
 set firewall name WAN-IN-v4 rule {{ 100 + loop.index }} protocol '{{ rule.protocol }}'
 set firewall name WAN-IN-v4 rule {{ 100 + loop.index }} state new 'enable'
 {% endfor %}

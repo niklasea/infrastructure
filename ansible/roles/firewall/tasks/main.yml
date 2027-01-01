@@ -1,39 +1,33 @@
 ---
-# Only the filter table is persisted, so a rule in another table would be
-# applied live and then silently lost on reboot.
-- name: Validate firewall rule tables
-  ansible.builtin.assert:
-    that:
-      - (item.table | default('filter')) == 'filter'
-    fail_msg: "Only filter-table rules are persisted; other tables would vanish on reboot."
-    quiet: true
-  loop: "{{ firewall_rules_all + firewall_rules_ipv6_all }}"
-  tags: firewall_reset_all
+- name: Initialize firewall layers
+  ansible.builtin.set_fact:
+    firewall_layers: "{{ [firewall_default] }}"
 
-- name: Configure chosen IPv4 firewall
+- name: Compose firewall group layers
+  ansible.builtin.set_fact:
+    firewall_layers: "{{ firewall_layers + [firewall_group_payload] }}"
+  vars:
+    firewall_group_var: "firewall_group_{{ item | regex_replace('[^A-Za-z0-9]', '_') | lower }}"
+    firewall_group_payload: "{{ lookup('ansible.builtin.vars', firewall_group_var, default={}) }}"
+  loop: "{{ group_names | sort }}"
+
+- name: Compose firewall host layer
+  ansible.builtin.set_fact:
+    firewall_layers: "{{ firewall_layers + [firewall_host] }}"
+
+- name: Flatten firewall rules and chains
+  ansible.builtin.set_fact:
+    firewall_rules_all: "{{ firewall_layers | selectattr('rules', 'defined') | map(attribute='rules') | flatten | unique }}"
+    firewall_rules_ipv6_all: "{{ firewall_layers | selectattr('rules_ipv6', 'defined') | map(attribute='rules_ipv6') | flatten | unique }}"
+    firewall_chains_all: "{{ firewall_layers | selectattr('chains', 'defined') | map(attribute='chains') | flatten | unique }}"
+    firewall_chains_ipv6_all: "{{ firewall_layers | selectattr('chains_ipv6', 'defined') | map(attribute='chains_ipv6') | flatten | unique }}"
+
+- name: (Debian) Configure iptables persistence
+  ansible.builtin.include_tasks: persistence.yml
+  when: ansible_facts['os_family'] == 'Debian'
+
+- name: Configure live IPv4 firewall
   ansible.builtin.include_tasks: iptables.yml
-  tags: firewall_reset_all
 
-- name: Configure chosen IPv6 firewall
+- name: Configure live IPv6 firewall
   ansible.builtin.include_tasks: ip6tables.yml
-  tags: firewall_reset_all
-
-- name: (Debian) Gather service facts
-  become: true
-  ansible.builtin.service_facts:
-  tags: firewall_reset_all
-
-# Docker recreates its own rules on startup, so persistence only ever needs to
-# restore the user rules saved above. netfilter-persistent is ordered before
-# docker.service, which keeps that restore off Docker's live filter table.
-- name: (Debian) Ensure iptables persistence is enabled
-  become: true
-  ansible.builtin.systemd_service:
-    name: netfilter-persistent
-    enabled: true
-  when: "'netfilter-persistent.service' in ansible_facts.services"
-  tags: firewall_reset_all
-
-# - name: OS-specific configuration
-#   ansible.builtin.include_tasks: "{{ ansible_facts['os_family'] }}.yml"
-#   tags: firewall_reset_all
