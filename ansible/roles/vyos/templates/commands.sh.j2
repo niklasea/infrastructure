@@ -129,6 +129,9 @@ set firewall config-trap 'disable'
 {% for address in vyos_dns_server_addresses %}
 set firewall group address-group LOCAL-DNS address '{{ address }}'
 {% endfor %}
+{% for address in caddy_acme_resolvers %}
+set firewall group address-group ALLOWED-UPSTREAM-DNS address '{{ address }}'
+{% endfor %}
 set firewall group network-group LOCAL-NETWORKS network '10.0.0.0/8'
 set firewall group network-group LOCAL-NETWORKS network '172.16.0.0/12'
 set firewall group network-group LOCAL-NETWORKS network '192.168.0.0/16'
@@ -187,6 +190,12 @@ set firewall name WAN-OUT-v4 rule 11 action 'reject'
 set firewall name WAN-OUT-v4 rule 11 description 'The WAN interface does not usually lead to any private networks'
 set firewall name WAN-OUT-v4 rule 11 destination group network-group 'LOCAL-NETWORKS'
 set firewall name WAN-OUT-v4 rule 11 log 'enable'
+set firewall name WAN-OUT-v4 rule 19 action 'accept'
+set firewall name WAN-OUT-v4 rule 19 description 'Allow internal-docker direct public DNS for Caddy ACME'
+set firewall name WAN-OUT-v4 rule 19 destination group address-group 'ALLOWED-UPSTREAM-DNS'
+set firewall name WAN-OUT-v4 rule 19 destination port '53'
+set firewall name WAN-OUT-v4 rule 19 protocol 'tcp_udp'
+set firewall name WAN-OUT-v4 rule 19 source address '{{ infrastructure_hosts['internal-docker']['ipv4_address'] }}'
 set firewall name WAN-OUT-v4 rule 20 action 'reject'
 set firewall name WAN-OUT-v4 rule 20 description 'Block outgoing email (SMTP)'
 set firewall name WAN-OUT-v4 rule 20 destination port '25'

@@ -2,11 +2,13 @@
 	email {{ caddy_notification_email }}
 }
 
-# Caddy cannot check DNS-01 propagation locally: public resolvers are blocked
-# by the VyOS firewall while internal DNS is split-horizon. Wait briefly and
-# let the ACME CA validate the TXT record from public DNS instead.
+# Internal split-horizon DNS synthesizes SOA answers for internal hosts, so
+# ACME zone discovery must use public resolvers. Public recursive resolvers
+# cache negative challenge lookups longer than the propagation timeout, so
+# wait briefly and let the ACME CA validate the TXT record instead.
 (cloudflare_dns) {
 	dns cloudflare {{ caddy_cloudflare_api_token }}
+	resolvers {{ caddy_acme_resolvers | join(' ') }}
 	propagation_delay 10s
 	propagation_timeout -1
 }

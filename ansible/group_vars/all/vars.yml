@@ -46,6 +46,17 @@ docker_daemon_metrics_addr: "127.0.0.1:9323"
 
 caddy_notification_email: "{{ vault_notification_email }}"
 caddy_cloudflare_api_token: "{{ vault_cloudflare.zone_key }}"
+caddy_acme_resolvers:
+  - 1.1.1.1
+  - 1.0.0.1
+  - 8.8.8.8
+  - 8.8.4.4
+  - 9.9.9.10
+  - 149.112.112.10
+  - 94.140.14.140
+  - 94.140.14.141
+  - 76.76.2.0
+  - 76.76.10.0
 
 netbird_peer_domain: "netbird.{{ home_domain }}"
 netbird_peer_setup_key: "{{ vault_netbird.peer_setup_key }}"
